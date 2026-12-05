@@ -95,7 +95,7 @@ function _showContextMenu(screenX, screenY, comp) {
 	if (comp.type === 'KICAD') {
 		items.push({
 			label: '↺ Reset to Default Symbol', action: () => {
-				pushHistory();
+				pushHistory(true);
 				import('./components.js').then(async ({ classifyComp }) => {
 					comp.type = classifyComp(comp.ref);
 					comp.componentTypeId = null;

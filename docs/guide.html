@@ -71,11 +71,11 @@
 	<p class="lead">A local-first browser tool for reverse engineering, documenting, and inspecting printed circuit boards.</p>
 
 	<div class="tip-box">
-		<strong>Privacy Note:</strong> This application runs 100% in your browser. All images and data are stored in your browser's local database (IndexedDB). No data is uploaded to any server.
+		<strong>Privacy Note:</strong> This application runs 100% in your browser. All images and data are stored in your browser's local database (IndexedDB). No project data (photos, BOM, nets, schematics) is uploaded to any PCB ReTrace server. The pages do load libraries (OpenCV, zip.js, the routing engine) from public CDNs and use Google Analytics for usage statistics. The only way project content can leave your browser is the optional AI feature (section 6): if you set up an AI profile and press Send, the crops you selected go directly from your browser to the provider you chose, and that provider's terms apply. Identification without AI (marking and package databases) sends nothing anywhere.
 	</div>
 
 	<h2>1. Concept & Hierarchy</h2>
-	<p>ReTrace organizes data to match physical hardware:</p>
+	<p>PCB ReTrace organizes data to match physical hardware:</p>
 	<ol>
 		<li><strong>Device:</strong> The physical unit (e.g., "Multimeter Model X").</li>
 		<li><strong>Board:</strong> A specific PCB inside the device (e.g., "Mainboard", "Power Supply").</li>
@@ -85,7 +85,7 @@
 	<h2>2. The Workflow</h2>
 
 	<h3>Step 1: Setup</h3>
-	<p>Create a <strong>New Device</strong> and a <strong>New Board</strong> using the top menu. Then, upload your images. High-resolution, flat photos work best.</p>
+	<p>Create a <strong>New Device</strong> and a <strong>New Board</strong> using the top menu. Then, add your images: upload files or take a photo with the camera (&#128247;). Before saving, you can crop and rotate the picture. High-resolution, flat photos work best.</p>
 
 	<h3>Step 2: Mapping Components (BOM)</h3>
 	<p>Navigate to the <strong>Images</strong> tab. Click on a component in the photo to mark it.</p>
@@ -93,6 +93,7 @@
 		<li>The app switches to the <strong>BOM</strong> list.</li>
 		<li>Enter the Reference (e.g., <code>R1</code>).</li>
 		<li>If identifying the value requires calculation, click the tool icon to open the built-in decoders (Resistor Bands, Inductors).</li>
+		<li>If you cannot tell what a part is (an SMD transistor, a small IC, an unknown capacitor), click the <strong>&#10024;</strong> button next to the <em>Value</em> field. PCB ReTrace cuts the part out of your photos and helps you identify it, with an AI of your choice or, without AI, by looking up the marking code in an offline database. It can fill in the value, package and description for you. See <a href="#identify">chapter 6</a>.</li>
 	</ul>
 
 
@@ -102,27 +103,33 @@
 		<li><strong>Smart Naming:</strong> Click near a component to add a node. If the component is defined in the BOM, the tool <strong>auto-suggests the label</strong> (e.g., <code>R1.1</code>) using geometry (Angle & Distance). It automatically accounts for board rotation and flips pin logic for Bottom-side images.</li>
 		<li><strong>Pinout Help:</strong> Click the <button style="padding:0 5px; font-size:0.75rem; border-radius:50%; line-height:1;">?</button> button in the naming dialog to view standard conventions (e.g., "Stripe = Pin 1" for Tantalum).</li>
 		<li><strong>New Net:</strong> If no net is currently active, entering a name for a node will <strong>automatically start a new net</strong>.</li>
-		<li><strong>Export:</strong> In the Nets tab, you can export a <code>.net</code> (KiCad) and <code>.cir</code> (SPICE) file to help verify your reverse engineering in a professional EDA tool.</li>
+		<li><strong>Trace overlay:</strong> Once a net has two or more pins, PCB ReTrace routes the connections automatically and draws them over every image, including the images of the other side (projected through the stitching). The active net is amber, other nets are light blue. Use <em>Inactive Traces</em> to hide the other nets and <em>Re-route</em> to recalculate all nets.</li>
+		<li><strong>Correcting nodes:</strong> Click a node to rename or delete it. Drag a blue (directly placed) node to move it; green nodes are projections from another image.</li>
+		<li><strong>Checking nets:</strong> The Nets tab flags nodes that are not in <code>Ref.Pin</code> format (e.g. <code>R1.1</code>), nodes used in more than one net, and empty nets. Press the <em>Issues</em> button to show only the problems; <em>Fix</em> on a net offers to delete it, rename a node, or merge it into the net it conflicts with.</li>
+		<li><strong>Export:</strong> In the Nets tab, you can export a <code>.net</code> (KiCad) and <code>.cir</code> (SPICE) netlist to help verify your reverse engineering in a professional EDA tool. For a drawn schematic, see Step 4.</li>
 	</ul>
 
 	<h3>Step 4: Schematic Generation (Schema ReTrace)</h3>
 	<p>Switch to the <strong>Schema</strong> tab to automatically generate a schematic diagram from your traced nets.</p>
 	<ul>
-		<li><strong>Auto Layout:</strong> ReTrace uses a built-in routing engine to organize components and draw wires intelligently.</li>
-		<li><strong>Interactive Editing:</strong> Drag components to rearrange them. Right-click (or long-press on mobile) to rotate or replace the symbol.</li>
-		<li><strong>KiCad Libraries:</strong> Click "Libraries" to import actual <code>.kicad_sym</code> libraries (or ZIP files) and assign standard symbols to your components.</li>
-		<li><strong>Standalone Mode:</strong> You can use this tool independently by visiting <code>schema.html</code> to visualize any standard KiCad <code>.net</code> or SPICE <code>.cir</code> netlist.</li>
+		<li><strong>Auto Layout:</strong> Schema ReTrace uses a built-in routing engine to organize components and draw wires intelligently.</li>
+		<li><strong>Interactive Editing:</strong> Drag components to rearrange them. Right-click (or long-press on mobile) to rotate, mirror or replace the symbol. Shortcuts: <code>R</code> rotate, <code>X</code>/<code>Y</code> mirror, <code>F</code> fit the view, <code>Ctrl+Z</code> (or &#8617;) undo, <code>Esc</code> deselect, Up/Down arrows select the previous/next component or net. The Properties panel lets you edit the value and pin count, and for KiCad symbols shift or remap the pins.</li>
+		<li><strong>Re-route vs. Auto Layout:</strong> <em>Re-route</em> only redraws the wires and keeps your positions. <em>Auto Layout</em> discards the positions you set by hand (after asking for confirmation) and places everything again. Both can be undone.</li>
+		<li><strong>KiCad Libraries:</strong> Click "Libraries" to import actual <code>.kicad_sym</code> libraries (or ZIP files) and assign standard symbols to your components. Imported libraries are managed in <strong>&#9881; Settings &rarr; Symbol libraries</strong>. A component's symbol can be reset to the generic one from its context menu.</li>
+		<li><strong>Resolve symbols:</strong> The &#129513; button assigns KiCad symbols to many components at once, based on selectors and rules (see <a href="#mapping">chapter 7</a>).</li>
+		<li><strong>KiCad schematic export:</strong> Use <em>Export: KiCad .kicad_sch</em> to preview, copy or download the diagram as a KiCad 8 schematic: symbols, positions, wires, junctions and the BOM values.</li>
+		<li><strong>Standalone Mode:</strong> You can use this tool independently by visiting <code><a href="./schema.html" target="_blank">schema.html</a></code> to visualize any standard KiCad <code>.net</code> or SPICE <code>.cir</code> netlist.</li>
 	</ul>
 
 	<h2>3. Computer Vision & Stitching</h2>
-	<p>ReTrace uses Computer Vision (CV) for <strong>Spatial Alignment</strong>. It allows you to synchronize the view across different images.</p>
+	<p>PCB ReTrace uses Computer Vision (CV) for <strong>Spatial Alignment</strong>. It allows you to synchronize the view across different images.</p>
 
 	<div class="warn-box">
 		<strong>Important:</strong> The CV engine does <em>not</em> automatically recognize components (it won't read "10k" off a resistor). Its purpose is to mathematically align coordinates between images so you can see through the board.
 	</div>
 
 	<h3>Auto-Stitch (Same Side)</h3>
-	<p>When you upload a new image, ReTrace <strong>automatically attempts to stitch</strong> it against existing images on the board in the background. If features match (e.g., a close-up vs. a wide shot), connections are created automatically.</p>
+	<p>When you upload a new image, PCB ReTrace <strong>automatically attempts to stitch</strong> it against existing images on the board in the background. If features match (e.g., a close-up vs. a wide shot), connections are created automatically.</p>
 	<p>You can also run this manually:</p>
 	<ol>
 		<li>Open <strong>Image Settings</strong> on your Main image.</li>
@@ -141,22 +148,65 @@
 	</ol>
 
 	<h2>4. Tools</h2>
-	<p>ReTrace includes standalone calculators accessible from the BOM editor:</p>
+	<p>PCB ReTrace includes standalone calculators accessible from the BOM editor:</p>
 	<ul>
-		<li><strong>Resistor:</strong> 3-6 Band decoder with reverse lookup.</li>
-		<li><strong>Inductor:</strong> Standard and Military codes.</li>
-		<li><strong>Coil:</strong> Calculator for hand-wound air-core inductors.</li>
+		<li><strong><a href="./resistor.html" target="_blank">Resistor</a>:</strong> 3-6 Band decoder with reverse lookup.</li>
+		<li><strong><a href="./inductor.html" target="_blank">Inductor</a>:</strong> Standard and Military codes.</li>
+		<li><strong><a href="./coil.html" target="_blank">Coil</a>:</strong> Calculator for hand-wound air-core inductors.</li>
 	</ul>
 
 	<h2>5. Data Management</h2>
 	<ul>
-		<li><strong>Device Export (ZIP):</strong> Full backup including all boards and images.</li>
-		<li><strong>Board Export (ZIP):</strong> Portable backup of a single board.</li>
-		<li><strong>CSV Export:</strong> Standard spreadsheet export for BOM ordering.</li>
-		<li><strong>KiCad Export (.net):</strong> Exports identified components and traced nets for use in PCB design software.</li>
+		<li><strong>Device Export (ZIP):</strong> Full backup: all boards, images, BOM, nets, stitching and schematic layouts, plus the KiCad symbols those layouts use. You can protect it with a passphrase (AES-256).</li>
+		<li><strong>Board Export (ZIP):</strong> The same for a single board.</li>
+		<li><strong>Encrypted ZIPs:</strong> <code>README.txt</code> stays readable; everything else needs the passphrase. Open them with 7-Zip (Windows), The Unarchiver or Keka (macOS) or p7zip / GNOME Archive Manager (Linux). The built-in macOS Archive Utility and the Linux <code>unzip</code> command cannot open AES-256 ZIPs. PCB ReTrace asks for the passphrase itself when you import such a file.</li>
+		<li><strong>Import:</strong> Use the &#128194; button, drag and drop a ZIP (or an image) onto the window, or use &#127760; to load a ZIP from a URL. If the device or board already exists, a newer copy replaces the local content (items missing from the file are removed), while an older copy only adds what is missing.</li>
+		<li><strong>CSV Export:</strong> Standard spreadsheet export of the BOM for ordering.</li>
+		<li><strong>KiCad netlist (.net) and SPICE (.cir):</strong> From the Nets tab: identified components and traced nets, for use in PCB design software or simulators.</li>
+		<li><strong>KiCad schematic (.kicad_sch):</strong> From the Schema tab (see Step 4).</li>
+		<li><strong>Never exported:</strong> API keys and vaults, the AI request log, the marking database and the package catalogue.</li>
+		<li><strong>Storage:</strong> <strong>&#9881; Settings &rarr; Storage</strong> shows (approximately) how much space photos, libraries and databases use, and lets you ask the browser for persistent storage so it does not evict your data when space runs low.</li>
 	</ul>
 
-	<h2>6. Sharing & Deep Links</h2>
+	<h2 id="identify">6. Identifying Components (with or without AI)</h2>
+	<p>Click the <strong>&#10024;</strong> button next to the <em>Value</em> field in the BOM editor. The component must have been placed on an image (click it on the Images tab). PCB ReTrace first cuts the same physical area out of every stitched photo of the same side of the board. You can then either send the crops to an AI, or look the part up without AI.</p>
+
+	<h3>Identification without AI</h3>
+	<p>Press <em>Search by marking (no AI)</em> on the first screen. Type the code printed on the part (for example <code>W1M</code>), optionally the package and the type. The list shows devices from the offline <strong>marking database</strong>, each with a picture of its package. Look-alike characters (0/O, 1/I, 5/S, 8/B, W/M) are tried too and marked, because several devices can share one code: compare the package picture and your photos before pressing <em>Use</em>. Nothing is sent anywhere.</p>
+
+	<h3>Identification with AI</h3>
+	<ol>
+		<li><strong>Choose images:</strong> untick images you do not want to send, change the <em>Area</em> (S/M/L/XL or the slider), zoom with the wheel or a pinch and drag a preview to re-centre it. Images of the other side are available but not selected.</li>
+		<li><strong>Review:</strong> you see where the images will be sent (provider host, model, fallbacks), the exact crops and the exact prompt. Optionally add a hint such as "electrolytic capacitor". Nothing is sent until you press <em>Send to AI</em>.</li>
+		<li><strong>Result:</strong> check and edit the type, value, package, marking and the KiCad selector. The package is shown as a footprint picture with alternatives you can click. <em>Apply to form</em> only fills the Value and Description fields; you still press Save. If the model reports the part was cut off, <em>Use suggested crop</em> returns to step 1 with a tighter area.</li>
+	</ol>
+	<h3>Description selectors</h3>
+	<p>For passive parts the <em>Value</em> holds the electrical value (<code>10k</code>, <code>100nF</code>); for transistors, diodes, ICs and other named parts it holds the part name (<code>PMBT3904</code>), so it appears on the schematic.</p>
+	<p>The description gets a trailing bracketed selector that the Schema symbol picker uses as its default search, for example <code>SOT-23 NPN General Purpose Transistor [name:PMBT3904 pins:3]</code>. Supported keys: <code>lib:</code>, <code>name:</code>, <code>ref:</code>, <code>desc:</code> (substring match), <code>fp:</code> (package family, e.g. <code>fp:SOT-23</code>; also matches SOT-23-3, and symbols without footprint information are kept) and <code>pins:</code> (exact pin count). Without <code>pins:</code> the number of traced pins is used; with it, a symbol with more pins than were traced is accepted and the extra pins are added unconnected. You can type the same keys in the symbol search box.</p>
+	<h3>Setting up AI and credentials</h3>
+	<ul>
+		<li>Open <strong>&#9881; Settings &rarr; AI</strong>, add a profile (Gemini, Claude, OpenAI, OpenRouter, a custom OpenAI-compatible URL such as Ollama, or Open WebUI), use <em>Fetch list</em> to see the models your key can use, and press <em>Test</em>.</li>
+		<li>The first profile becomes the default; add more as <em>fallbacks</em> (used if a request fails or a quota is exhausted).</li>
+		<li>API keys are stored encrypted in a <em>vault</em> (<strong>Security &amp; Credentials</strong>): choose a passphrase (more secure) or a device key (no prompts; protects copied browser profiles and backups, not malicious scripts). Keys are never exported with your data.</li>
+		<li>On narrow screens the &#9881; button takes the place of the <code>?</code> button; Help is inside the Settings dialog.</li>
+	</ul>
+	<div class="warn-box"><strong>Privacy:</strong> a hosted AI service (Google, Anthropic, OpenAI, OpenRouter, ...) receives the crops and the prompt and handles them under its own terms. Retention, logging and use for model training differ by provider and plan, and free tiers often allow training use. Avoid sending sensitive boards unless you have checked the terms. Only a model running on a server <em>you</em> operate (Ollama, Open WebUI ...) keeps the images on your own machines.</div>
+
+	<h3>Marking database and package catalogue</h3>
+	<p><strong>&#9881; Settings &rarr; Part markings</strong> holds an offline table (CSV or ZIP with the columns <code>marking, part_number, package, component_type, manufacturer, description</code>). <strong>&#9881; Settings &rarr; Packages</strong> holds a catalogue of common packages (SOT-23, 0603, SOIC-8, TO-92 ...) taken from the KiCad footprint libraries: a 2D picture with pad numbers, pad count, pitch and size. Both are imported automatically in the background the first time they are needed (at startup, when the identify dialog opens, or when you open their Settings page) and then work offline. If you delete one, it is not downloaded again until you import it. They stay in your browser and are never part of exports. With AI, matching devices appear as clickable chips in the result, and <em>Ask again with database matches</em> sends them to the model as hints.</p>
+
+	<h2 id="mapping">7. Symbol mapping: Resolve & Rules</h2>
+	<p>A generated schematic first draws components as generic rectangles. The <strong>&#129513; Resolve symbols</strong> button in the Schema view replaces them with KiCad symbols. It shows a preview of what will be assigned (and what is left alone) and asks for confirmation; <strong>one Undo reverts the whole batch</strong>.</p>
+	<p>For every component that still has a generic symbol, PCB ReTrace decides in this order:</p>
+	<ol>
+		<li>A selector in the BOM description, for example <code>[name:PMBT3904 pins:3]</code>, if it matches exactly one symbol.</li>
+		<li>Your global <strong>rules</strong> (first match wins), for example <em>Reference C &rarr; Device:C</em>, or <em>Reference C and description contains electrolytic/tantalum &rarr; Device:C_Polarized</em>.</li>
+		<li>The Value, if it equals a symbol name exactly (for example <code>LM358</code>).</li>
+	</ol>
+	<p>Components that already have a KiCad symbol are never changed, and a symbol is only used if it has enough pins for the connected pins. The rotation of 2-pin parts is adjusted so a resistor that was horizontal stays horizontal.</p>
+	<p>Rules are edited in <strong>&#9881; Settings &rarr; Symbol mapping</strong>: reference letters, optional description words, an optional value pattern, and the symbol (searchable with <code>lib:</code>, <code>name:</code>, <code>fp:</code>, <code>pins:</code>; the symbols themselves are managed in <strong>&#9881; Settings &rarr; Symbol libraries</strong>). They apply to all devices and boards. <em>Resolve newly generated components automatically</em> is <strong>off by default</strong>; when you turn it on, only components that appear for the first time in a schematic are resolved, never existing diagrams.</p>
+
+	<h2>8. Sharing & Deep Links</h2>
 	<p>You can share a device setup by hosting the exported ZIP file on a public server and creating a "Deep Link" to it.</p>
 
 	<h3>URL Format</h3>

@@ -7,9 +7,9 @@
 // ── UI helpers ────────────────────────────────────────────────
 import { db, uuid } from './db.js';
 import { S, getNetColor }			  from './state.js';
-import { compColor, compLabel }		  from './components.js';
+import { compColor, compLabel, createComp }  from './components.js';
 import { render }					  from './draw.js';
-import { pushHistory, undo }		  from './history.js';
+import { pushHistory, undo, discardLastHistory } from './history.js';
 import { fitView, routeWires }		from './layout.js';
 import { importSelectedFromZip, importSymbolsFromText } from './kicad.js';
 
@@ -88,7 +88,7 @@ export function showProperties(comp) {
 	document.getElementById('prop-panel').innerHTML = `
 		<div class="prop-row">
 			<div class="prop-label">Ref</div>
-			<div class="prop-val">${comp.ref}</div>
+			<div class="prop-val">${escHtml(comp.ref)}</div>
 		</div>
 		<div class="prop-row">
 			<div class="prop-label">Type</div>
@@ -96,7 +96,7 @@ export function showProperties(comp) {
 		</div>
 		<div class="prop-row">
 			<div class="prop-label">Value</div>
-			<input class="prop-input" id="pv" value="${comp.value}" placeholder="e.g. 10k">
+			<input class="prop-input" id="pv" value="${escHtml(comp.value)}" placeholder="e.g. 10k">
 		</div>
 		${extraProps}
 		<div id="kicad-extra-props"></div>
@@ -109,13 +109,13 @@ export function showProperties(comp) {
 						`<option value="${kp.num}" ${kp.num === p.name ? 'selected' : ''}>${kp.num}</option>`
 					).join('');
 					mappingUi = `<div style="display:flex;align-items:center;gap:6px">
-						<span style="color:var(--text2);width:16px">${p.originalName || p.name}</span>
+						<span style="color:var(--text2);width:16px">${escHtml(p.originalName || p.name)}</span>
 						<span style="color:var(--border)">→</span>
-						<select class="prop-input kicad-pin-map" data-orig="${p.originalName}" style="width:48px;padding:0 2px;margin:0;height:18px;font-size:10px">${options}</select>
+						<select class="prop-input kicad-pin-map" data-orig="${escHtml(p.originalName)}" style="width:48px;padding:0 2px;margin:0;height:18px;font-size:10px">${options}</select>
 					</div>`;
 				} else {
-					const mappingStr = p.name !== (p.originalName || p.name) ? ` <span style="color:var(--warn)">→${p.name}</span>` : '';
-					mappingUi = `<span style="color:var(--text2)">${p.originalName || p.name}${mappingStr}</span>`;
+					const mappingStr = p.name !== (p.originalName || p.name) ? ` <span style="color:var(--warn)">→${escHtml(p.name)}</span>` : '';
+					mappingUi = `<span style="color:var(--text2)">${escHtml(p.originalName || p.name)}${mappingStr}</span>`;
 				}
 
 				return `<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 0;border-bottom:1px solid var(--border)">
@@ -175,27 +175,27 @@ export function showProperties(comp) {
 			if (kSym.description) {
 				html += `
 					<div class="prop-row" style="margin-top:6px;">
-						<div class="prop-val" style="font-size:10px;line-height:1.3;color:var(--text2);word-wrap:break-word;">${kSym.description}</div>
+						<div class="prop-val" style="font-size:10px;line-height:1.3;color:var(--text2);word-wrap:break-word;">${escHtml(kSym.description)}</div>
 					</div>`;
 			}
 			const footprint = kSym.footprint || kSym.fp_filters;
 			if (footprint) {
 				html += `
 					<div class="prop-row">
-						<div class="prop-val" style="font-size:10px;line-height:1.3;color:var(--text2);word-wrap:break-word;">FP: ${footprint}</div>
+						<div class="prop-val" style="font-size:10px;line-height:1.3;color:var(--text2);word-wrap:break-word;">FP: ${escHtml(footprint)}</div>
 					</div>`;
 			}
 			if (kSym.datasheet && kSym.datasheet !== '~') {
 				html += `
 					<div class="prop-row" style="margin-top:6px;">
-						<a href="${kSym.datasheet}" target="_blank" style="color:var(--accent2);text-decoration:underline;font-size:11px;">View Datasheet</a>
+						<a href="${escHtml(safeUrl(kSym.datasheet))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent2);text-decoration:underline;font-size:11px;">View Datasheet</a>
 					</div>`;
 			}
 			container.innerHTML = html;
 		});
 	}
 
-document.getElementById('pa').onclick = async () => {
+	document.getElementById('pa').onclick = async () => {
 		comp.value = document.getElementById('pv').value;
 
 		if (comp.type === 'KICAD') {
@@ -284,14 +284,14 @@ export function showNetProperties(net) {
 		const comp = S.components.find(c => c.ref === nd.ref);
 		const cCol = comp ? compColor(comp.type) : '#94a3b8';
 		return `<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--border)">
-			<span style="color:${cCol}">${nd.ref}</span>
-			<span style="color:${col};font-size:10px">pin ${nd.pin}</span>
+			<span style="color:${cCol}">${escHtml(nd.ref)}</span>
+			<span style="color:${col};font-size:10px">pin ${escHtml(nd.pin)}</span>
 		</div>`;
 	}).join('');
 	document.getElementById('prop-panel').innerHTML = `
 		<div class="prop-row">
 			<div class="prop-label">Net</div>
-			<div class="prop-val" style="color:${col}">${net.name}</div>
+			<div class="prop-val" style="color:${col}">${escHtml(net.name)}</div>
 		</div>
 		<div class="prop-row">
 			<div class="prop-label">Connections (${(net.nodes || new Array()).length})</div>
@@ -316,8 +316,8 @@ export function updateSidePanels() {
 		const d = document.createElement('div');
 		d.className = 'net-item' + (net.isWip ? ' wip' : '') +
 									(S.selectedNet === net.name ? ' selected' : '');
-		d.innerHTML = `<span class="net-dot" style="background:${net.color}"></span>
-									 <span>${net.name}</span>
+		d.innerHTML = `<span class="net-dot" style="background:${safeColor(net.color)}"></span>
+									 <span>${escHtml(net.name)}</span>
 									 <span class="nc">${net.nodes.length}⬥</span>`;
 		d.onclick = () => {
 			if (window.innerWidth <= 800) document.getElementById('left-panel')?.classList.remove('open');
@@ -412,6 +412,14 @@ export function initUI(mode, importNetlistStandalone, resetLayout, hasLayoutData
 		const l = await import('./layout.js');
 		await l.buildAndRoute({}, false);
 		toast('Re-routed schematic diagram');
+	};
+
+	// Assign KiCad symbols by selector / rules / value (see Settings → Schematic symbols); one undo step.
+	const resolveBtn = document.getElementById('btn-resolve');
+	if (resolveBtn) resolveBtn.onclick = async () => {
+		if (!S.hasData) { toast('No netlist', 'warn'); return; }
+		try { (await import('./resolve.js')).autoResolveInteractive(); }
+		catch (e) { console.error('[schema] resolve failed', e); toast('Resolve failed — see console', 'err'); }
 	};
 
 	document.getElementById('btn-auto-place').onclick = async () => {
@@ -644,7 +652,7 @@ function initLibraryManager() {
 			});
 			log(`Success: <span style="color:#4ade80">${stats.inserted} inserted</span>, <span style="color:#f0c040">${stats.updated} updated</span>.`);
 			toast('Import Complete', 'ok');
-		} catch (err) { log(`<span style="color:var(--accent3)">Error: ${err.message}</span>`); }
+		} catch (err) { log(`<span style="color:var(--accent3)">Error: ${escHtml(err.message)}</span>`); }
 	};
 
 	document.getElementById('btn-lib-import-url').onclick = async () => {
@@ -664,7 +672,7 @@ function initLibraryManager() {
 				log(`Success: <span style="color:#4ade80">${stats.inserted} inserted</span>, <span style="color:#f0c040">${stats.updated} updated</span> into '${libName}'.`);
 				toast('Library Imported Successfully', 'ok');
 			}
-		} catch (err) { log(`<span style="color:var(--accent3)">Error: ${err.message}</span>`); }
+		} catch (err) { log(`<span style="color:var(--accent3)">Error: ${escHtml(err.message)}</span>`); }
 	};
 
 	const fileInput = document.getElementById('lib-file-input');
@@ -674,7 +682,7 @@ function initLibraryManager() {
 		const f = e.target.files[0];
 		if (!f) return;
 		document.getElementById('lib-file-name').textContent = f.name;
-		log(`Reading local file: ${f.name}...`);
+		log(`Reading local file: ${escHtml(f.name)}...`);
 		try {
 			if (f.name.endsWith('.zip')) {
 				const buf = await f.arrayBuffer();
@@ -683,16 +691,24 @@ function initLibraryManager() {
 				const text = await f.text();
 				const libName = f.name.replace('.kicad_sym', '');
 				const stats = await importSymbolsFromText(text, libName);
-				log(`Success: <span style="color:#4ade80">${stats.inserted} inserted</span>, <span style="color:#f0c040">${stats.updated} updated</span> into '${libName}'.`);
+				log(`Success: <span style="color:#4ade80">${stats.inserted} inserted</span>, <span style="color:#f0c040">${stats.updated} updated</span> into '${escHtml(libName)}'.`);
 				toast('Library Imported Successfully', 'ok');
 			}
-		} catch (err) { log(`<span style="color:var(--accent3)">Error: ${err.message}</span>`); }
+		} catch (err) { log(`<span style="color:var(--accent3)">Error: ${escHtml(err.message)}</span>`); }
 		fileInput.value = '';
 	};
 }
 
 // ── Replace Symbol Modal ──────────────────────────────────────
+// Search language: see kicad-filter.js (name: lib: ref: desc: pins: + free text).
+// Pin-count scope (which symbols are even loaded): "pins:N" typed in the search box, otherwise the
+// number of pins in the netlist. A selector saved in the BOM description, e.g.
+// "SOT-23 NPN transistor [name:PMBT3904 pins:3]", becomes the default search text, so it also
+// sets the pin count when fewer pins are traced than the part really has.
+const MAX_ROWS = 300;
+
 export async function showReplaceSymbolModal(comp) {
+	const KF = window.KicadFilter;
 	const modal = document.getElementById('modal-replace-symbol');
 	const listEl = document.getElementById('sym-list');
 	const searchEl = document.getElementById('sym-search');
@@ -700,83 +716,49 @@ export async function showReplaceSymbolModal(comp) {
 	listEl.innerHTML = '<div style="padding:10px;text-align:center;color:var(--text2);">Loading Library...</div>';
 	modal.classList.add('active');
 
-	const t0 = performance.now();
+	const defaultPins = comp.pins.length;
+	const scopeCache = new Map();   // pinCount -> Promise<symbols with parsed data>
+	const getScope = n => {
+		if (!scopeCache.has(n)) {
+			// Only symbols with the required pin count are fetched (indexed) and JSON-parsed.
+			scopeCache.set(n, db.getKicadSymbolsByPinCount(n).then(rows => rows.map(s => ({ ...s, parsed: JSON.parse(s.parsedData) }))));
+		}
+		return scopeCache.get(n);
+	};
 
-	const targetPinCount = comp.pins.length;
-	// Instantly fetch ONLY the components that match the required pin count using the DB index
-	const matchingSyms = await db.getKicadSymbolsByPinCount(targetPinCount);
-
-	const t1 = performance.now();
-	// console.log(`[Perf] DB Fetch/Cache: ${matchingSyms.length} records in ${(t1 - t0).toFixed(1)}ms`);
-
-	// Parse JSON only for the few thousand that actually matched pin count
-	const validSyms = matchingSyms.map(s => ({ ...s, parsed: JSON.parse(s.parsedData) }));
-
-	const t2 = performance.now();
-	// console.log(`[Perf] Fast Filter & Selective Parse: left ${validSyms.length} records in ${(t2 - t1).toFixed(1)}ms`);
-
-	const renderList = (filterText = '') => {
+	let renderSeq = 0;
+	const renderList = async (filterText = '') => {
+		const seq = ++renderSeq;
+		const f = KF.parse(filterText);
+		const syms = await getScope(f.pins || defaultPins);
+		if (seq !== renderSeq) return;   // a newer keystroke superseded this render
 		listEl.innerHTML = '';
 
-		// 1. Parse the search string
-		const terms = filterText.toLowerCase().split(/\s+/).filter(Boolean);
-		const filters = { name: null, lib: null, ref: null, desc: null, pins: null, text: new Array() };
-
-		terms.forEach(term => {
-			if (term.startsWith('name:')) filters.name = term.slice(5);
-			else if (term.startsWith('lib:')) filters.lib = term.slice(4);
-			else if (term.startsWith('ref:')) filters.ref = term.slice(4);
-			else if (term.startsWith('desc:')) filters.desc = term.slice(5);
-			else filters.text.push(term);
-		});
-
-		// 2. Filter the symbols
-		const filtered = validSyms.filter(s => {
-			if (filters.name && !s.symbol.toLowerCase().includes(filters.name)) return false;
-			if (filters.lib && !s.library.toLowerCase().includes(filters.lib)) return false;
-			if (filters.ref && !(s.reference || '').toLowerCase().includes(filters.ref)) return false;
-			if (filters.desc && !(s.description || '').toLowerCase().includes(filters.desc)) return false;
-
-			if (filters.text.length > 0) {
-				const combinedText =[
-					s.symbol,
-					s.library,
-					s.description || '',
-					s.keywords || '',
-					s.fp_filters || ''
-				].join(' ').toLowerCase();
-
-				// All general text terms must match somewhere in the combined text
-				if (!filters.text.every(t => combinedText.includes(t))) return false;
-			}
-			return true;
-		});
-
-		// 3. Render the list
+		const filtered = syms.filter(s => KF.test(s, f));
 		if (filtered.length === 0) {
 			listEl.innerHTML = '<div style="padding:10px;text-align:center;color:var(--text2);">No matching symbols found.</div>';
 			return;
 		}
 
-		filtered.forEach(s => {
+		filtered.slice(0, MAX_ROWS).forEach(s => {
 			const item = document.createElement('div');
 			item.className = 'db-item';
 
 			const symNameHtml = s.datasheet && s.datasheet !== '~'
-				? `<a href="${s.datasheet}" target="_blank" style="font-weight:bold; color:var(--accent2); text-decoration:underline;" onclick="event.stopPropagation()">${s.symbol}</a>`
-				: `<span style="font-weight:bold; color:var(--accent);">${s.symbol}</span>`;
+				? `<a href="${escHtml(safeUrl(s.datasheet))}" target="_blank" rel="noopener noreferrer" style="font-weight:bold; color:var(--accent2); text-decoration:underline;" onclick="event.stopPropagation()">${escHtml(s.symbol)}</a>`
+				: `<span style="font-weight:bold; color:var(--accent);">${escHtml(s.symbol)}</span>`;
 
 			item.innerHTML = `
 				<div style="display:flex; flex-direction:column; max-width:70%;">
 					<div style="display:flex; align-items:center; gap:6px;">
-						<span style="font-size:9px; background:var(--surface2); padding:2px 4px; border-radius:3px; color:var(--text2);">${s.library}</span>
+						<span style="font-size:9px; background:var(--surface2); padding:2px 4px; border-radius:3px; color:var(--text2);">${escHtml(s.library)}</span>
 						${symNameHtml}
 					</div>
-					<span style="font-size:10px; color:var(--text2); margin-top:4px;">${s.description || 'No description'}</span>
+					<span style="font-size:10px; color:var(--text2); margin-top:4px;">${escHtml(s.description || 'No description')}</span>
 				</div>
 				<div style="text-align:right; font-size:10px; color:var(--text2); line-height:1.4;">
-					<span style="color:var(--accent)">Ref: ${s.reference || '?'}</span><br>
-					${s.fp_filters ? `FP: ${s.fp_filters.substring(0, 15)}...<br>` : ''}
+					<span style="color:var(--accent)">Ref: ${escHtml(s.reference || '?')}</span><br>
+					${s.fp_filters ? `FP: ${escHtml(s.fp_filters.substring(0, 15))}...<br>` : ''}
 					${s.parsed.pins.length} pins
 				</div>
 			`;
@@ -786,11 +768,20 @@ export async function showReplaceSymbolModal(comp) {
 			};
 			listEl.appendChild(item);
 		});
+		if (filtered.length > MAX_ROWS) {
+			const more = document.createElement('div');
+			more.style.cssText = 'padding:8px;text-align:center;color:var(--text2);font-size:11px;';
+			more.textContent = `Showing the first ${MAX_ROWS} of ${filtered.length} — refine the search.`;
+			listEl.appendChild(more);
+		}
 	};
 
-	// Setup smart default search string
+	// Smart default search: selector saved in the description, else by type / value
+	const sel = KF.fromDescription(comp.desc);
 	let defaultSearch = '';
-	if (['R','C','L','D','Z'].includes(comp.type)) {
+	if (sel.filter) {
+		defaultSearch = sel.filter;
+	} else if (['R', 'C', 'L', 'D', 'Z'].includes(comp.type)) {
 		defaultSearch = `lib:device ref:${comp.type}`;
 	} else {
 		const refMatch = comp.ref.match(/^[A-Za-z]+/);
@@ -798,33 +789,92 @@ export async function showReplaceSymbolModal(comp) {
 	}
 
 	searchEl.value = defaultSearch;
-	renderList(defaultSearch);
+	await renderList(defaultSearch);
 	searchEl.oninput = (e) => renderList(e.target.value);
 	document.getElementById('btn-replace-cancel').onclick = () => modal.classList.remove('active');
 }
 
-async function applyKiCadSymbolReplacement(comp, kicadSym) {
+// World-space vector from pin 1 to pin 2 of a 2-pin part (its visual orientation), else null.
+function pinAxis(comp) {
+	if (comp.pins.length !== 2) return null;
+	const p = createComp(comp).pinPositions();
+	const v = { x: p[1].x - p[0].x, y: p[1].y - p[0].y };
+	return Math.hypot(v.x, v.y) > 1e-6 ? v : null;
+}
+
+// KiCad draws e.g. resistors vertically while the built-in symbol is horizontal. Keeping the old
+// rotation would visibly turn the part, so choose the quarter-turn that keeps pin 1 -> pin 2 pointing
+// the same way as before.
+function keepOrientation(comp, oldAxis) {
+	const nat = pinAxis({ ...comp, rotation: 0 });
+	if (!nat || !oldAxis) return;
+	const len = Math.hypot(nat.x, nat.y) * Math.hypot(oldAxis.x, oldAxis.y);
+	for (let k = 0; k < 4; k++) {
+		const a = k * Math.PI / 2, cos = Math.round(Math.cos(a)), sin = Math.round(Math.sin(a));
+		const rx = nat.x * cos - nat.y * sin, ry = nat.x * sin + nat.y * cos;		// same convention as the canvas rotation
+		if ((rx * oldAxis.x + ry * oldAxis.y) / len > 0.999) { comp.rotation = k * 90; return; }
+	}
+}
+
+// Assign a KiCad symbol to a component: validates the pins, records the component type, resizes the
+// pin set, keeps the part's visual orientation. Does NOT route, save or touch undo history: callers do
+// (single replace: incremental route; bulk: one full re-route and ONE history entry).
+export async function assignKiCadSymbol(comp, kicadSym) {
+	const symPins = kicadSym.parsed.pins;
+
+	// Every connected pin must exist on the symbol.
+	let lastConnected = -1;
+	comp.pins.forEach((p, i) => { if (p.net) lastConnected = i; });
+	if (symPins.length <= lastConnected)
+		return { ok: false, message: `${kicadSym.symbol} has ${symPins.length} pins, but pin ${lastConnected + 1} is connected` };
+
 	let ct = await db.getComponentTypeForKicadSymbol(kicadSym.id);
 	if (!ct) {
 		const newCtId = uuid();
-		await db.saveComponentType({ id: newCtId, symbolTypeId: null, name: kicadSym.symbol, pinCount: kicadSym.parsed.pins.length, created: Date.now(), lastModified: Date.now() });
+		await db.saveComponentType({ id: newCtId, symbolTypeId: null, name: kicadSym.symbol, pinCount: symPins.length, created: Date.now(), lastModified: Date.now() });
 		await db.saveComponentTypeKicadSymbol({ id: uuid(), componentTypeId: newCtId, kicadSymbolId: kicadSym.id, isPrimary: 1 });
 		ct = { id: newCtId };
 	}
 
+	const oldCount = comp.pins.length;
+	const oldAxis = oldCount === 2 && symPins.length === 2 ? pinAxis(comp) : null;   // measured with the OLD symbol
+
+	// The symbol can have more pins than were traced so far (e.g. "pins:3" with two pins connected),
+	// or fewer than the component carries (unconnected trailing pins): resize to match the symbol.
+	while (comp.pins.length < symPins.length) {
+		const n = String(comp.pins.length + 1);
+		comp.pins.push({ name: n, originalName: n, net: null });
+	}
+	if (comp.pins.length > symPins.length) comp.pins.splice(symPins.length);
+	const resized = comp.pins.length !== oldCount;
+
 	const pinMap = {};
 	comp.pins.forEach((p, i) => {
-		if (kicadSym.parsed.pins[i]) p.name = kicadSym.parsed.pins[i].num;
-		pinMap[i + 1] = i + 1; // 1:1 mapping mapping for existing pins based on count
+		if (symPins[i]) p.name = symPins[i].num;
+		if (i < oldCount) pinMap[i + 1] = i + 1;   // 1:1 for pins that already existed
 	});
 
 	comp.type = 'KICAD';
 	comp.componentTypeId = ct.id;
 	comp.kicadData = { name: kicadSym.symbol, ...kicadSym.parsed };
+	keepOrientation(comp, oldAxis);
+	return { ok: true, resized, pinMap };
+}
 
-	// Because we replaced the symbol, use the optimized replacement route
-	import('./layout.js').then(l => l.replaceComponentRoute(comp, pinMap)).then(() => {
-		import('./app.js').then(({ saveComponentLayout }) => saveComponentLayout(comp.id));
-	});
+async function applyKiCadSymbolReplacement(comp, kicadSym) {
+	pushHistory(true);   // symbol changes are undoable
+	const r = await assignKiCadSymbol(comp, kicadSym);
+	if (!r.ok) { discardLastHistory(); toast(r.message, 'err'); return; }
+
+	if (r.resized) {
+		// Pin set changed: the incremental "replace" cannot express that, re-sync the router fully.
+		import('./layout.js').then(l => l.buildAndRoute({}, false)).then(() => {
+			import('./app.js').then(({ saveComponentLayout }) => saveComponentLayout(comp.id));
+		});
+	} else {
+		import('./layout.js').then(l => l.replaceComponentRoute(comp, r.pinMap)).then(() => {
+			import('./app.js').then(({ saveComponentLayout }) => saveComponentLayout(comp.id));
+		});
+	}
 	toast(`Replaced with: ${kicadSym.symbol}`);
 }

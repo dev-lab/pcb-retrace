@@ -41,7 +41,7 @@ class ToolBridge {
 		window.addEventListener('message', this.handleMessage.bind(this));
 		document.addEventListener('keydown', (e) => {
 			if (e.key === 'Escape') {
-				window.parent.postMessage({ type: 'ESC_PRESSED' }, '*');
+				window.parent.postMessage({ type: 'ESC_PRESSED' }, location.origin);
 			}
 		});
 	}
@@ -148,7 +148,7 @@ class ToolBridge {
 
 	promoteView(idx) {
 		const v = this.availableViews[idx];
-		window.parent.postMessage({ type: 'PROMOTE_VIEW', x: v.x, y: v.y, imgId: v.imgId }, '*');
+		window.parent.postMessage({ type: 'PROMOTE_VIEW', x: v.x, y: v.y, imgId: v.imgId }, location.origin);
 	}
 
 	handleDrag(x, y) {
@@ -157,13 +157,13 @@ class ToolBridge {
 			this.availableViews[this.currentViewIdx].y = y;
 		}
 		if (this.availableViews[this.currentViewIdx].isMain) {
-			window.parent.postMessage({ type: 'UPDATE_POS', x: x, y: y }, '*');
+			window.parent.postMessage({ type: 'UPDATE_POS', x: x, y: y }, location.origin);
 		}
 	}
 
 	sendResult(valueOverride = null, descOverride = null) {
 		const val = valueOverride || (this.cfg.onNominal ? this.cfg.onNominal() : null);
 		const desc = descOverride || (this.cfg.onDescription ? this.cfg.onDescription() : "");
-		if (val) window.parent.postMessage({ type: 'COMPONENT_UPDATE', value: val, description: desc }, '*');
+		if (val) window.parent.postMessage({ type: 'COMPONENT_UPDATE', value: val, description: desc }, location.origin);
 	}
 }

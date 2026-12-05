@@ -225,7 +225,12 @@ export async function importSymbolsFromText(text, libName = 'Imported') {
 }
 
 // ── Auto-Importer for initial boot ─────────────────────────────────
-export async function autoImportDeviceLib() {
+let _deviceLibPromise = null;
+// Memoized: the app starts it in the background at boot; auto-resolve awaits the same promise.
+export function autoImportDeviceLib() {
+	return _deviceLibPromise || (_deviceLibPromise = _autoImportDeviceLib());
+}
+async function _autoImportDeviceLib() {
 	try {
 		const existing = await db.getKicadSymbols('Device');
 		if (existing && existing.length > 0) return;

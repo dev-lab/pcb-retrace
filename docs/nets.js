@@ -219,10 +219,10 @@ class NetManager {
 			tr.style.height = 'auto';
 			tr.style.minHeight = '2.2rem';
 
-			const targetIcon = `<span style="cursor:pointer; margin-right:0.5rem;" onclick="netManager.editNet('${net.id}')" title="Edit Net on Board">🎯</span>`;
+			const targetIcon = `<span style="cursor:pointer; margin-right:0.5rem;" onclick="netManager.editNet('${escHtml(safeId(net.id))}')" title="Edit Net on Board">🎯</span>`;
 
 			// NEW: Net Level Fix Button
-			const fixBtn = net._hasError ? `<button class="danger sm-btn" style="padding:0 6px; margin-right:6px; font-size:0.75rem;" onclick="netManager.resolveNet('${net.id}')" title="Resolve Issues">⚠️ Fix</button>` : '';
+			const fixBtn = net._hasError ? `<button class="danger sm-btn" style="padding:0 6px; margin-right:6px; font-size:0.75rem;" onclick="netManager.resolveNet('${escHtml(safeId(net.id))}')" title="Resolve Issues">⚠️ Fix</button>` : '';
 
 			let nodesHtml = '';
 			net.nodes.forEach((n, idx) => {
@@ -233,14 +233,14 @@ class NetManager {
 					style = "class='net-chip' style='border-color:#ef4444; background:#fef2f2; color:#b91c1c;'";
 					warn = n._isDuplicate ? " ⚠️(Dup)" : " ❌(Fmt)";
 				}
-				nodesHtml += `<span ${style} onclick="netManager.editNode('${net.id}', ${idx})" title="Edit Node">${n.label}${warn}</span>`;
+				nodesHtml += `<span ${style} onclick="netManager.editNode('${escHtml(safeId(net.id))}', ${idx})" title="Edit Node">${escHtml(n.label)}${warn}</span>`;
 			});
 
 			tr.innerHTML = `
 				<td style="display:flex; align-items:center; vertical-align:top; height:auto; padding-top:6px">
 					<div style="display:flex; flex-wrap:wrap; gap:4px; padding:4px 0;">
 					${targetIcon}
-					<input type="text" value="${net.name}" onchange="netManager.rename('${net.id}', this.value)" style="border:none; background:transparent; font-weight:bold; flex:1; min-width:0;">
+					<input type="text" value="${escHtml(net.name)}" onchange="netManager.rename('${escHtml(safeId(net.id))}', this.value)" style="border:none; background:transparent; font-weight:bold; flex:1; min-width:0;">
 					${fixBtn}
 					</div>
 				</td>
@@ -250,7 +250,7 @@ class NetManager {
 				</td>
 
 				<td style="text-align:right; vertical-align:top; height:auto;">
-					<button class="danger sm-btn" onclick="netManager.delete('${net.id}')" title="Delete Net">🗑️</button>
+					<button class="danger sm-btn" onclick="netManager.delete('${escHtml(safeId(net.id))}')" title="Delete Net">🗑️</button>
 				</td>
 			`;
 			tbody.appendChild(tr);

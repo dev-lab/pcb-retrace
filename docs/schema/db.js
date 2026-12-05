@@ -134,7 +134,7 @@ export class SchemaDatabase {
 				console.log('[schema/db] onupgradeneeded — upgrading from v', e.oldVersion, '→', e.newVersion);
 				window.PcbDbCore.setupDatabase(e.target.result, e.target.transaction);
 			};
-			req.onsuccess = e => { this._db = e.target.result; console.log('[schema/db] opened v', this._db.version); resolve(); };
+			req.onsuccess = e => { this._db = e.target.result; PcbDbCore.attachVersionHandler(this._db); console.log('[schema/db] opened v', this._db.version); resolve(); };
 			req.onerror = e => { console.error('[SchemaDB] Open error:', e); reject(e); };
 		});
 	}

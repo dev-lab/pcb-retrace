@@ -94,3 +94,15 @@ The library is licensed under CC BY-SA 4.0 with a special exception that allows 
 
 Full license text and exception details can be found at:
     https://gitlab.com/kicad/libraries/kicad-symbols/-/blob/master/LICENSE.md
+
+---
+
+## KiCad Footprints Library
+**License:** Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0) with KiCad Library Exception
+**Copyright:** (c) The KiCad Developers
+
+To prevent cross-origin (CORS) errors, this application hosts a redistributable copy of `kicad-footprints-master.zip`. 
+The library is licensed under CC BY-SA 4.0 with a special exception that allows you to use these symbols in your schematic designs without the design itself becoming subject to the CC BY-SA 4.0 license.
+
+Full license text and exception details can be found at:
+    https://gitlab.com/kicad/libraries/kicad-symbols/-/blob/master/LICENSE.md

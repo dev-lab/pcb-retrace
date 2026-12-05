@@ -43,7 +43,7 @@ class PcbDatabase {
 			q.onupgradeneeded = e => {
 				window.PcbDbCore.setupDatabase(e.target.result, e.target.transaction);
 			};
-			q.onsuccess = e => { this.db = e.target.result; r() };
+			q.onsuccess = e => { this.db = e.target.result; PcbDbCore.attachVersionHandler(this.db); r() };
 			q.onerror = e => { console.error("DB Open Error:", e); j(e); };
 		});
 	}
@@ -190,6 +190,14 @@ async function init() {
 		localStorage.removeItem('pcb_startup_tab');
 		setTimeout(() => switchView(startupTab), 100);
 	}
+
+	// Reference data (SMD marking codes, KiCad footprints): imported once, in the background, like the KiCad symbols in Schema.
+	// Not re-imported if the user deleted them in Settings.
+	setTimeout(async () => {
+		for (const m of [window.MarkingDB, window.PackageDB]) {
+			try { if (m) await m.ensureLoaded(); } catch (e) { console.warn('[reference data]', e); }
+		}
+	}, 4000);
 }
 
 // Helper: Find all transitive connections for a given image
@@ -951,6 +959,7 @@ async function processZIP(file) {
 }
 
 async function restoreDevice(manifest, imageMap) {
+	assertSafeIds(manifest);
 	const devId = manifest.device.id;
 	const existingDev = deviceList.find(d => d.id === devId);
 	if (!existingDev) {
@@ -1153,6 +1162,7 @@ async function restoreDevice(manifest, imageMap) {
 }
 
 async function processImportData(data, imageMap) {
+	assertSafeIds(data);
 	const idMap = new Map();
 	if (data.schemaDependencies) {
 		await importSchemaDependencies(data.schemaDependencies, idMap);
@@ -1521,7 +1531,7 @@ function switchView(v) {
 				// console.log('[studio] about to postMessage, contentWindow:',
 				//	!!frame.contentWindow,
 				//	'contentWindow.location:', frame.contentWindow?.location?.href);
-				frame.contentWindow.postMessage(msg, '*');
+				frame.contentWindow.postMessage(msg, location.origin);
 			};
 			frame.src = 'schema.html';
 			// console.log('[studio] frame clientWidth:', frame.clientWidth,
@@ -1530,7 +1540,7 @@ function switchView(v) {
 			//	'offsetHeight:', frame.offsetHeight);
 		} else {
 			// Already loaded — send directly
-			frame.contentWindow.postMessage(msg, '*');
+			frame.contentWindow.postMessage(msg, location.origin);
 		}
 	}
 }
@@ -1565,7 +1575,7 @@ function renderList() {
 	let view = getSortedView();
 	if (view.length === 0) tb.innerHTML = `<tr><td colspan="4" class="empty-state" style="padding:2rem">Empty BOM</td></tr>`;
 	view.forEach(p => {
-		const pinIcon = (p.x !== undefined) ? `<span style="cursor:pointer" onclick="locateComponent('${p.imgId}', ${p.x}, ${p.y}); event.stopPropagation();">🎯</span>` : '';
+		const pinIcon = (p.x !== undefined) ? `<span style="cursor:pointer" onclick="locateComponent('${escHtml(safeId(p.imgId))}', ${Number(p.x)}, ${Number(p.y)}); event.stopPropagation();">🎯</span>` : '';
 		const tr = document.createElement('tr');
 
 		// [NEW] Assign ID for lookup
@@ -1578,9 +1588,9 @@ function renderList() {
 			tr.classList.add('editing');
 		};
 		const tools = getToolButtonsHtml(p.label, p.dataIndex);
-		tr.innerHTML = `<td><strong>${pinIcon} ${p.label}</strong></td>
-			<td><div class="val-cell"><span class="val-text">${p.value || '-'}</span><div class="tool-group">${tools}<button class="tool-btn copy-btn" onclick="copyPartToForm(${p.dataIndex})" title="Copy">📄</button></div></div></td>
-			<td>${p.desc}</td>`;
+		tr.innerHTML = `<td><strong>${pinIcon} ${escHtml(p.label)}</strong></td>
+			<td><div class="val-cell"><span class="val-text">${escHtml(p.value) || '-'}</span><div class="tool-group">${tools}<button class="tool-btn copy-btn" onclick="copyPartToForm(${p.dataIndex})" title="Copy">📄</button></div></div></td>
+			<td>${escHtml(p.desc)}</td>`;
 		tb.appendChild(tr);
 	});
 	// Check if new connections were made, update overlap cache if so (from modal)
@@ -1684,7 +1694,7 @@ async function openToolD(idx, url, tit) {
 	const loadHandler = () => {
 		iframe.style.display = 'block';
 		const msg = { type: 'INIT_TOOL', value: d.v, description: d.d, views: views };
-		iframe.contentWindow.postMessage(msg, '*', transferables);
+		iframe.contentWindow.postMessage(msg, location.origin, transferables);
 	};
 
 	iframe.removeEventListener('load', loadHandler);
@@ -1713,6 +1723,9 @@ function openToolS(idx) {
 }
 function closeTool() { modal.style.display = 'none'; iframe.src = ''; }
 window.addEventListener('message', async e => {
+	if (e.origin !== location.origin) return;
+	const fs = document.getElementById('schema-frame'), ts = document.getElementById('tool-frame');
+	if (e.source !== (fs && fs.contentWindow) && e.source !== (ts && ts.contentWindow)) return;
 	if (e.data.type === 'COMPONENT_UPDATE') {
 		if (editingIndex === 'new') { document.getElementById('inp-value').value = e.data.value; if (e.data.description) document.getElementById('inp-desc').value = e.data.description; }
 		else { const c = bomData[editingIndex]; c.value = e.data.value; if (e.data.description) c.desc = e.data.description; await db.addComponent(c); await loadProjectData(); }
@@ -1973,9 +1986,9 @@ function renderPins() {
 			const zIndex = isInferred ? 40 : 50;
 
 			// Both Green and Blue pins now open the Editor
-			const clickAction = `editCompFromMap('${c.id}', event)`;
+			const clickAction = `editCompFromMap('${escHtml(safeId(c.id))}', event)`;
 
-			pin.innerHTML = `<div class="pin-marker" style="background:${color}; z-index:${zIndex};" onclick="${clickAction}; event.stopPropagation();"><span>${c.label}</span></div>`;
+			pin.innerHTML = `<div class="pin-marker" style="background:${color}; z-index:${zIndex};" onclick="${clickAction}; event.stopPropagation();"><span>${escHtml(c.label)}</span></div>`;
 			document.getElementById('map-content').appendChild(pin);
 		}
 	});
@@ -2288,6 +2301,26 @@ async function fillFormFromData(c) {
 	// 4. Render All
 	viewsToRender.forEach(v => createThumb(v.rec, v.x, v.y, v.isMain));
 }
+// "Identify with AI": needs the component's position (set by clicking it on an image).
+// Apply only fills the form fields; the user still presses Save.
+function identifyCurrentPart() {
+	const val = id => document.getElementById(id).value;
+	const x = parseFloat(val('inp-x')), y = parseFloat(val('inp-y')), imgId = val('inp-img-id');
+	if (typeof IdentifyUI === 'undefined') return alert('AI identification is not available.');
+	if (!imgId || isNaN(x) || isNaN(y)) {
+		if (window.SettingsUI) SettingsUI.toast('Click the component on an image first (Images tab), then press ✨.', 'err');
+		return;
+	}
+	IdentifyUI.open({
+		ref: val('inp-label'), value: val('inp-value'), desc: val('inp-desc'),
+		imgId, x, y, boardId: currentBomId, componentId: val('inp-id') || null,
+		onApply: r => {
+			if (r.value !== undefined) document.getElementById('inp-value').value = r.value;
+			if (r.desc !== undefined) document.getElementById('inp-desc').value = r.desc;
+		}
+	});
+}
+
 function copyPartToForm(idx) { const c = bomData[idx]; document.getElementById('inp-value').value = c.value; document.getElementById('inp-desc').value = c.desc; }
 
 // --- CONNECTIONS UI ---
@@ -2334,7 +2367,7 @@ async function renderConnectionsList() {
 		const row = document.createElement('div');
 		row.style.cssText = "display:flex; justify-content:space-between; align-items:center; padding:0.5rem; border:1px solid #e2e8f0; border-radius:0.3rem; background:white;";
 		let statusBadge = `<span style="font-size:0.75rem; background:#f1f5f9; color:#94a3b8; padding:2px 6px; border-radius:4px;">Not Connected</span>`;
-		let actions = `<button class="secondary sm-btn" onclick="launchStitch('${img.id}')">Edit Stitch</button>`;
+		let actions = `<button class="secondary sm-btn" onclick="launchStitch('${escHtml(safeId(img.id))}')">Edit Stitch</button>`;
 
 		if (ov) {
 			if (ov.isManual) statusBadge = `<span style="font-size:0.75rem; background:#dcfce7; color:#166534; padding:2px 6px; border-radius:4px;">Manual (${ov.matchCount} pts)</span>`;
@@ -2342,12 +2375,12 @@ async function renderConnectionsList() {
 
 			// Show Delete + Edit buttons
 			actions = `<div style="display:flex; gap:5px;">
-				<button class="danger sm-btn" style="padding:0 8px;" onclick="deleteConnection('${img.id}')" title="Remove Connection">🗑️</button>
-				<button class="secondary sm-btn" onclick="launchStitch('${img.id}')">Edit Stitch</button>
+				<button class="danger sm-btn" style="padding:0 8px;" onclick="deleteConnection('${escHtml(safeId(img.id))}')" title="Remove Connection">🗑️</button>
+				<button class="secondary sm-btn" onclick="launchStitch('${escHtml(safeId(img.id))}')">Edit Stitch</button>
 			</div>`;
 		}
 
-		row.innerHTML = `<div><div style="font-weight:600; font-size:0.9rem;">${img.name}</div>${statusBadge}</div>${actions}`;
+		row.innerHTML = `<div><div style="font-weight:600; font-size:0.9rem;">${escHtml(img.name)}</div>${statusBadge}</div>${actions}`;
 		list.appendChild(row);
 	});
 }
@@ -2662,6 +2695,9 @@ const NavManager = {
 		});
 
 		window.addEventListener('message', (e) => {
+			if (e.origin !== location.origin) return;
+			const fs = document.getElementById('schema-frame'), ts = document.getElementById('tool-frame');
+			if (e.source !== (fs && fs.contentWindow) && e.source !== (ts && ts.contentWindow)) return;
 			if (e.data.type === 'ESC_PRESSED') {
 				const visible = Array.from(document.querySelectorAll('.modal-overlay')).some(m => m.style.display === 'flex');
 				if (visible) history.back();
@@ -3249,7 +3285,7 @@ new ResizeObserver(() => {
 	const frame = document.getElementById('schema-frame');
 	const mc = document.querySelector('.main-content');
 	if (frame?._schemaReady && frame.contentWindow && mc) {
-		frame.contentWindow.postMessage({ type: 'SCHEMA_RESIZE' }, '*');
+		frame.contentWindow.postMessage({ type: 'SCHEMA_RESIZE' }, location.origin);
 	}
 }).observe(document.querySelector('.main-content'));
 

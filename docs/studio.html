@@ -7,12 +7,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta http-equiv="Content-Security-Policy"
+	content="object-src 'none'; base-uri 'none'; form-action 'self'; worker-src 'self' blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://dev-lab.github.io https://www.googletagmanager.com">
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"});gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",region:"AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE,IS,LI,NO,GB,CH,UA".split(",")});</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-X1MKL6C4B0"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","G-X1MKL6C4B0");</script>
 	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
 	<link rel="icon" href="favicon.ico">
 	<title>PCB ReTrace Studio</title>
 	<!-- LIBRARIES -->
@@ -23,6 +25,22 @@
 
 	<!-- CORE LOGIC -->
 	<script src="db-core.js"></script>
+	<script src="vault.js"></script>
+	<script src="settings-ui.js"></script>
+	<script src="vault-ui.js"></script>
+	<script src="ai-db.js"></script>
+	<script src="ai-core.js"></script>
+	<script src="ai-ui.js"></script>
+	<script src="marking-db.js"></script>
+	<script src="package-db.js"></script>
+	<script src="storage-usage.js"></script>
+	<script src="kicad-ui.js"></script>
+	<script src="identify-core.js"></script>
+	<script src="identify-ui.js"></script>
+	<script src="kicad-filter.js"></script>
+	<script src="settings-store.js"></script>
+	<script src="resolve-core.js"></script>
+	<script src="resolve-ui.js"></script>
 	<script src="cv-core.js"></script>
 	<script src="stitch-editor.js"></script>
 	<script src="studio.js" defer></script>
@@ -593,6 +611,9 @@
 		}
 
 		@media (max-width: 900px) {
+			/* Narrow header: Settings takes the Help slot (Help lives inside the Settings dialog) */
+			#help-btn { display: none !important; }
+			#settings-btn { margin-left: 2px !important; flex-shrink: 0; width: 1.7rem; height: 1.7rem; }
 			header { padding: 4px 2px; }
 
 			/* Force Single Line */
@@ -788,7 +809,8 @@
 				<button class="icon-btn secondary" onclick="openBoardSettings()" title="Board Settings">✎</button>
 			</div>
 		</div>
-		<a href="guide.html" target="_blank" class="icon-btn secondary" style="text-decoration:none; margin-left:5px; display:flex; align-items:center; justify-content:center;" title="Help / Guide">?</a>
+		<a id="help-btn" href="guide.html" target="_blank" class="icon-btn secondary" style="text-decoration:none; margin-left:5px; display:flex; align-items:center; justify-content:center;" title="Help / Guide">?</a>
+		<button id="settings-btn" class="icon-btn secondary" style="margin-left:5px;" title="Settings" onclick="SettingsUI.open()">⚙</button>
 	</div>
 
 	<div class="tabs">
@@ -853,6 +875,7 @@
 							<div class="input-group-label">Val</div>
 							<input type="text" id="inp-value" placeholder="10k">
 							<div id="new-part-tool-container"></div>
+							<button id="btn-identify" type="button" class="tool-btn" style="margin-right:4px;" title="Identify (uses the photos of this component)" onclick="identifyCurrentPart()">✨</button>
 						</div>
 					</div>
 					<div class="form-row">

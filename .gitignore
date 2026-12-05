@@ -28,6 +28,8 @@ yarn-error.log*
 *.zip
 !docs/assets/
 !docs/assets/kicad-symbols-master.zip
+!docs/assets/kicad-footprints-master.zip
+!docs/assets/part-markings.zip
 *.csv
 *.net
 *.kicad_sch

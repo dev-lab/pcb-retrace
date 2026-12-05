@@ -22,6 +22,7 @@ export function parseFromStudioDB(studioComponents, studioNets) {
 		ref:			c.label,
 		value:		c.value || '',
 		type:			classifyComp(c.label),
+		desc:		 c.desc || '',
 		studioId: c.id,			// preserved so app.js can link back to schemaComponents
 	}));
 

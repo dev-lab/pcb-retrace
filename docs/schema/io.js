@@ -387,6 +387,7 @@ export function setIOCallbacks(loadBoard) {
 export function initPostMessageListener() {
 	window.addEventListener('message', e => {
 		// console.log('[schema/io] message received:', e.data?.type, e.origin);
+		if (e.origin !== location.origin || e.source !== window.parent) return;
 		const d = e.data;
 		if (!d || typeof d !== 'object') return;
 		if (d.type === 'SCHEMA_INIT') {
@@ -401,7 +402,7 @@ export function initPostMessageListener() {
 						const el = document.getElementById(id);
 						if (el) el.style.display = 'none';
 				});
-				window.parent.postMessage({ type: 'SCHEMA_READY' }, '*');
+				window.parent.postMessage({ type: 'SCHEMA_READY' }, location.origin);
 				if (_loadBoard) _loadBoard(d.boardId || null, d.deviceId || null);
 		} else if (d.type === 'SCHEMA_RESIZE') {
 				import('./app.js').then(({ triggerResize }) => triggerResize());

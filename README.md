@@ -9,7 +9,7 @@
 ## 🔍 Overview
 **PCB ReTrace** is a local-first web application designed for electronics engineers, repair technicians, and hardware hackers. It helps you move from a physical PCB to a digital representation using only photographs.
 
-It runs 100% client-side using HTML5, Vanilla JS, and WebAssembly. **No data is ever uploaded to a server.**
+It runs 100% client-side using HTML5, Vanilla JS, and WebAssembly. Your photos, BOM, nets and schematics stay in your browser, and **no project data is uploaded to any PCB ReTrace server.** The only project content that can leave your browser is what you explicitly send to an AI provider you configured yourself (see [AI features](#-ai-features-optional)). See also [Network access](#-network-access) for the libraries and analytics the pages load.
 
 ## ✨ Key Features
 
@@ -17,16 +17,49 @@ It runs 100% client-side using HTML5, Vanilla JS, and WebAssembly. **No data is 
 * **Visual Inspection:** View multiple board layers (Top/Bottom) simultaneously.
 * **Computer Vision Stitching:** Automatically align close-up macro shots with wide-angle reference photos using OpenCV.
 * **X-Ray View:** Manually stitch Top and Bottom images to trace vias and through-holes across layers.
-* **Netlist Tracing:** Click-to-trace connectivity and export to **KiCad** compatible netlists (`.net`) and SPICE netlists (`.cir`).
+* **Netlist Tracing:** Click-to-trace connectivity with smart pin naming, and export to **KiCad** compatible netlists (`.net`) and SPICE netlists (`.cir`).
+  * **Trace overlay:** nets are auto-routed between their pins and drawn over all photos (including the other side of the board), with an inactive-nets toggle and a re-route button.
+  * **Net checker:** flags invalid `Ref.Pin` names, duplicate nodes and empty nets, and can merge conflicting nets.
 * **Schematic Generation (Schema ReTrace):** Generate and route schematic diagrams from traced nets.
-  * **Interactive Editing:** Drag components, rotate them, and replace symbols.
-  * **KiCad Libraries:** Import `.kicad_sym` libraries or ZIP archives to assign standard symbols to components.
+  * **Interactive Editing:** Drag components, rotate/mirror them, replace symbols, edit pin mapping, with undo and keyboard shortcuts. *Re-route* keeps your layout; *Auto Layout* recomputes it.
+  * **KiCad Libraries:** Import `.kicad_sym` libraries or ZIP archives (Settings → Symbol libraries) to assign standard symbols to components.
+  * **Resolve symbols:** assign KiCad symbols to many components at once, from a selector in the BOM description (e.g. `[name:PMBT3904 pins:3]`), editable global rules (e.g. reference `C` → `Device:C`) or an exact Value match, as one undo step. Optional automatic mode for newly generated components (off by default).
   * **KiCad Schematic Export:** Export a generated schematic diagram to a **KiCad** compatible format (`.kicad_sch`).
+* **Component identification, with or without AI:** identify a component from cropped photos using Google Gemini, Anthropic Claude, OpenAI, OpenRouter, any OpenAI-compatible endpoint such as your own Ollama, or Open WebUI (as a cancellable background job, so slow models are not cut off by proxy timeouts). Or skip AI entirely: look up the marking code printed on an SMD part in the offline **marking database**. Either way the matching **package** is shown as a KiCad footprint picture, and value, package and a KiCad symbol selector can be filled into the BOM.
+* **Offline reference data:** SMD marking codes (device names) and a package catalogue (pictures of KiCad footprints) are imported once into your browser in the background, and used without any network access afterwards.
 * **Integrated Tools:**
   * Resistor Color Code Decoder (3-6 bands)
   * Inductor Color Code Decoder
   * Air-core Coil Calculator
-* **Privacy First:** All data is stored in your browser's IndexedDB.
+* **Backup and sharing:** export a device or a single board as a ZIP (images, BOM, nets, stitching, schematic layouts), optionally protected with an AES-256 passphrase; import by file, drag and drop, or URL. API keys, AI logs and the reference databases are never exported.
+* **Storage overview:** Settings → Storage shows what uses space in your browser and can request persistent storage.
+* **Privacy First:** All project data is stored in your browser's IndexedDB. It is not uploaded anywhere unless you set up and use an AI profile.
+
+## 🤖 AI features (optional)
+
+AI features are **off until you add a profile** in ⚙ Settings → AI. Identification also works **without AI** (see below).
+
+* **What is sent:** only the cropped photos of the component you chose to identify, plus a fixed prompt (shown to you in full before every request), the reference designator and the optional hint you typed. Never your whole project.
+* **Where it goes:** directly from your browser to the provider you configured. It does not pass through any PCB ReTrace server. **That provider's terms apply, whichever provider it is** (Google, Anthropic, OpenAI, OpenRouter and others): retention, logging and use of content for model training differ by provider and plan, and free tiers often allow training use (for example Google AI Studio free-tier keys). OpenRouter forwards requests to the model vendor you pick, so both sets of terms apply. Only a model on a server **you operate yourself** (for example Ollama or Open WebUI) keeps the images on your own machines.
+* **Review step:** before every request you see the destination host and model, the exact crops and the exact prompt, and you press Send.
+* **Request log:** Settings → AI keeps a local, metadata-only log (time, provider, model, size, status). Prompts, images and keys are never logged.
+* **API keys:** stored encrypted in the browser's IndexedDB in a *vault*, either with a passphrase you choose (AES-GCM, key derived with PBKDF2) or with a non-extractable device key (no prompt). Keys are never included in device or board ZIP exports. Encryption protects against copied browser profiles and backups; it cannot protect against malicious scripts running on the page, so keep third-party scripts to a minimum and use keys with spending limits.
+* **Your own models:** any OpenAI-compatible server works (for example Ollama with a vision model) via the Custom provider. For slow models behind a reverse proxy use the Open WebUI provider (base URL https://host/api). Browsers block plain `http://` endpoints from an `https://` page, so use HTTPS or run the app from `localhost`, and allow the app's origin in the server's CORS settings (`OLLAMA_ORIGINS` for Ollama).
+
+## 🏷 Identification without AI: markings and packages
+
+* **Marking database:** an offline table of SMD marking codes (for example `W1M` on a SOT-23) and the devices they belong to. In the identify dialog choose *Search by marking (no AI)*, type the code, optionally the package and type, and pick a match. Look-alike characters (0/O, 1/I, 5/S, 8/B, W/M) are tried automatically. CSV columns: `marking, part_number, package, component_type, manufacturer, description`.
+* **Package catalogue:** pictures of common packages (SOT-23, 0603, SOIC-8, TO-92 …) generated from the KiCad footprint libraries, with pad count, pitch and size. The package of a match, or any package you type, is shown with its picture so you can compare it with the photo.
+* **Import:** both tables are imported automatically in the background the first time they are needed (at startup, when the identify dialog opens, or when you open their Settings page). Manage them in ⚙ Settings → Part markings / Packages. If you delete one, it is not downloaded again until you import it. They stay in your browser and are never part of exports.
+
+## 🌐 Network access
+
+Project data stays local, but the pages do make some requests:
+
+* **Libraries from CDNs:** OpenCV.js and zip.js (jsDelivr) and the WireBender routing module (`dev-lab.github.io`). Without internet access these features do not load.
+* **Google Analytics (gtag.js):** usage statistics.
+* **Google Fonts:** loaded by the Schema page.
+* **AI providers:** only when you configure a profile and press Send.
 
 ## 🚀 Getting Started
 
@@ -34,7 +67,7 @@ It runs 100% client-side using HTML5, Vanilla JS, and WebAssembly. **No data is 
 Simply visit the [GitHub Pages deployment](https://dev-lab.github.io/pcb-retrace/).
 
 ### Offline / Local Development
-Since the project uses no build tools, you can run it directly from the source:
+There are no build tools, so you can run it from the source, but it must be served over HTTP: the Schema page uses ES modules and Web Workers, which browsers do not run from `file://`.
 
 1. Clone this repository:
    ```bash
@@ -44,8 +77,12 @@ Since the project uses no build tools, you can run it directly from the source:
    ```bash
    cd pcb-retrace/docs
    ```
-3. Open `index.html` in your browser.
-   * *Note: Some features (like Camera access) require a secure context (HTTPS) or `localhost`. For best results, use a simple local server like Python's `http.server`.*
+3. Start a simple local server and open <http://localhost:8000/studio.html>:
+   ```bash
+   python3 -m http.server 8000
+   ```
+   * *Camera access also needs a secure context (HTTPS or `localhost`).*
+   * *OpenCV.js, zip.js and the WireBender module are currently loaded from CDNs, so a fully offline copy requires vendoring them and adjusting the script URLs (and the CSP in `studio.html` / `schema.html`).*
 
 ## 🔗 Sharing & Deep Links
 
@@ -60,12 +97,12 @@ Append `?import={URL}` to the studio address:
 
 This project follows a "Build-Free" architecture. All source code is located in the `/docs` folder to support GitHub Pages directly.
 
-* `docs/studio.html`: The main application entry point.
-* `docs/schema.html`: Standalone schematic generation and netlist visualization.
-* `docs/guide.html`: PCB ReTrace User Guide.
-* `docs/resistor.html`: Resistor Color Code Decoder.
-* `docs/inductor.html`: Inductor Color Code Decoder.
-* `docs/coil.html`: Air-core Coil Calculator.
+**Pages**
+* `docs/index.html`: Landing page.
+* `docs/studio.html`: The main application (BOM, Images, Nets, Inspect, Schema tabs, Settings).
+* `docs/schema.html`: Schematic generation (embedded in Studio, or standalone for netlist files).
+* `docs/guide.html`: User Guide.
+* `docs/resistor.html`, `docs/inductor.html`, `docs/coil.html`: Component calculators.
 
 ## ⚖️ License & Commercial Use
 
@@ -82,8 +119,9 @@ For commercial licensing inquiries, please contact: Taras Greben <taras.greben@g
 
 * **OpenCV.js:** Computer Vision (Apache 2.0 License)
 * **zip.js:** File compression/decompression (BSD 3-Clause License)
-* **WireBender:** Schematic generation/routing library (AGPLv3 or Commercial)
+* **WireBender:** Routing library for schematic generation and the Inspect-view trace overlay (AGPLv3 or Commercial)
 * **Adaptagrams:** Used by WireBender via `libavoid`, `libcola`, and `libvpsc` (LGPL 2.1 or later)
 * **KiCad symbol libraries:** Redistributed symbol data bundled as `assets/kicad-symbols-master.zip`
+* **KiCad footprint libraries:** Redistributed footprint data bundled as `assets/kicad-footprints-master.zip`
 
 See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for full text.

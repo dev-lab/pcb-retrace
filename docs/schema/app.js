@@ -277,6 +277,7 @@ async function _ingestParsed(parsed, studioComps = [], boardId = null) {
 			id: cId,
 			ref: c.ref,
 			value: c.value || '',
+			desc: c.desc || '',
 			type: kd ? 'KICAD' : type,
 			componentTypeId: kd ? kd.componentTypeId : null,
 			kicadData: kd ? kd.kicadData : null,
@@ -350,6 +351,16 @@ async function _ingestParsed(parsed, studioComps = [], boardId = null) {
 			const sc = await db._findSchemaComponent(_schema.id, comp.studioId);
 			if (sc) { sc.locked = false; await db.saveSchemaComponent(sc); }
 		}
+	}
+
+	// Optional (Settings -> Schematic symbols, OFF by default): assign KiCad symbols to the components that
+	// were just created. Components that already have a saved layout are never touched.
+	if (hasNewComps && _schema) {
+		try {
+			const ids = new Set(S.components.filter(c => c.studioId && !_schemaCompMap[c.studioId]).map(c => c.id));
+			const { autoResolveNew } = await import('./resolve.js');
+			await autoResolveNew(ids);
+		} catch (e) { console.warn('[schema] auto-resolve failed', e); }
 	}
 
 	updateSidePanels();
