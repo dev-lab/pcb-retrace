@@ -106,10 +106,12 @@
 		SUI.ensureCss();
 		return new Promise(resolve => {
 			const rows = libs.map(l => {
-				const cb = h('input', { type: 'checkbox' });
+				const cb = h('input', { type: 'checkbox', style: 'width:auto;height:auto;flex:none;margin:0' });
 				cb.checked = !!preselect(l.name);
 				const row = h('label', { class: 'sui-list-row', style: 'display:flex;gap:.5rem;align-items:center;cursor:pointer' },
-					cb, h('span', { style: 'flex:1' }, l.name), h('span', { class: 'sui-muted' }, String(l.count)));
+					cb,
+					h('span', { style: 'flex:1;min-width:0;word-break:break-word' }, l.name),
+					h('span', { class: 'sui-muted', style: 'flex:none' }, String(l.count)));
 				return { l, cb, row };
 			});
 			const info = h('div', { class: 'sui-muted' });
@@ -119,7 +121,8 @@
 			};
 			rows.forEach(r => r.cb.addEventListener('change', upd));
 			upd();
-			const filter = h('input', { type: 'text', placeholder: 'Filter libraries…', style: 'width:100%;padding:.4rem;border:1px solid #cbd5e1;border-radius:.35rem' });
+			const filter = h('input', { type: 'text', placeholder: 'Filter libraries…',
+				style: 'width:100%;height:auto;padding:.4rem;border:1px solid #cbd5e1;border-radius:.35rem' });
 			filter.addEventListener('input', () => {
 				const q = filter.value.toLowerCase();
 				rows.forEach(r => { r.row.style.display = r.l.name.toLowerCase().includes(q) ? 'flex' : 'none'; });

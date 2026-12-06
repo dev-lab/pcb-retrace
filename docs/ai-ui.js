@@ -237,14 +237,21 @@
 		ids.forEach((pid, i) => {
 			const p = byId[pid];
 			if (!p) return;
-			card.append(h('div', { class: 'sui-card-top', style: 'margin-top:.4rem' },
-				h('span', { class: 'sui-badge ' + (i === 0 ? 'ok' : '') }, i === 0 ? 'default' : `fallback ${i}`),
-				h('span', {}, `${p.name}`), h('span', { class: 'sui-muted' }, p.model),
-				p.enabled ? null : h('span', { class: 'sui-badge warn' }, 'disabled — skipped'),
-				h('span', { class: 'sui-grow' }),
-				i > 0 ? btn('▲', () => { const l = ids.slice(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; return save(l); }, '', 'Move up') : null,
-				i < ids.length - 1 ? btn('▼', () => { const l = ids.slice(); [l[i + 1], l[i]] = [l[i], l[i + 1]]; return save(l); }, '', 'Move down') : null,
-				btn('✕', () => save(ids.filter(x => x !== pid)), 'danger', 'Remove')));
+			const swap = j => () => { const l = ids.slice(); [l[j], l[i]] = [l[i], l[j]]; return save(l); };
+			const bs = 'min-width:2rem;padding:.35rem .4rem';
+			const b = (label, fn, cls, title, disabled) => h('button', { class: 'sui-btn ' + cls, style: bs, title,
+				disabled: disabled ? true : null, onclick: act(api, fn) }, label);
+			card.append(h('div', { style: 'display:flex;gap:.5rem;align-items:center;margin-top:.5rem;padding-top:.5rem;border-top:1px solid #f1f5f9' },
+				h('div', { style: 'flex:1;min-width:0' },
+					h('div', { class: 'sui-card-top' },
+						h('span', { class: 'sui-badge ' + (i === 0 ? 'ok' : '') }, i === 0 ? 'default' : `fallback ${i}`),
+						h('strong', { style: 'word-break:break-word' }, p.name),
+						p.enabled ? null : h('span', { class: 'sui-badge warn' }, 'disabled — skipped')),
+					h('div', { class: 'sui-muted', style: 'word-break:break-all' }, p.model)),
+				h('div', { style: 'display:flex;gap:.3rem;flex:none' },
+					b('▲', swap(i - 1), '', 'Move up', i === 0),
+					b('▼', swap(i + 1), '', 'Move down', i === ids.length - 1),
+					b('✕', () => save(ids.filter(x => x !== pid)), 'danger', 'Remove', false))));
 		});
 		const candidates = profiles.filter(p => !ids.includes(p.id) && (!task.requiresVision || provById[p.providerId].supportsVision));
 		card.append(h('div', { class: 'sui-actions' }, btn('+ Add profile', async () => {
@@ -263,14 +270,18 @@
 		const det = h('details', {}, h('summary', {}, `Recent requests (${log.length})`));
 		det.append(h('div', { class: 'sui-muted' }, 'Metadata only — prompts, images and keys are never stored.'));
 		if (log.length) {
-			det.append(h('div', { class: 'sui-scroll' }, h('table', { class: 'sui-table' },
-				h('thead', {}, h('tr', {}, ['Time', 'Task', 'Profile', 'Host', 'Images', 'Tokens in/out', 'Status', 'ms'].map(x => h('th', {}, x)))),
-				h('tbody', {}, log.map(l => h('tr', {},
-					h('td', {}, new Date(l.timestamp).toLocaleString()), h('td', {}, l.taskId),
-					h('td', {}, names[l.profileId] || '(deleted)'), h('td', {}, l.host || ''), h('td', {}, String(l.imageCount)),
-					h('td', {}, `${l.inputTokens ?? '–'} / ${l.outputTokens ?? '–'}`),
-					h('td', {}, h('span', { class: 'sui-badge ' + (l.status === 'ok' ? 'ok' : 'warn') }, l.status)),
-					h('td', {}, String(l.latencyMs))))))));
+			const ok = s => s === 'ok';
+			det.append(h('div', {}, log.map(l => h('div', { class: 'sui-card', style: 'padding:.5rem .7rem;margin-top:.4rem' },
+				h('div', { class: 'sui-card-top' },
+					h('span', { class: 'sui-badge ' + (ok(l.status) ? 'ok' : 'warn') }, l.status),
+					h('strong', {}, names[l.profileId] || '(deleted)'),
+					h('span', { class: 'sui-grow' }),
+					h('span', { class: 'sui-muted' }, `${l.latencyMs} ms`)),
+				h('div', { class: 'sui-muted' }, new Date(l.timestamp).toLocaleString() + ' · ' + l.taskId),
+				h('div', { class: 'sui-muted', style: 'word-break:break-all' },
+					[l.model, l.host].filter(Boolean).join(' @ ')),
+				h('div', { class: 'sui-muted' },
+					`${l.imageCount} image${l.imageCount === 1 ? '' : 's'} · tokens in/out ${l.inputTokens ?? '–'} / ${l.outputTokens ?? '–'}`)))));
 			det.append(h('div', { class: 'sui-actions' }, h('button', { class: 'sui-btn danger', onclick: act(api, async () => {
 				if (await SUI.confirm('Clear the request log?', { title: 'Clear log', okText: 'Clear', danger: true })) await AIDB.clearUsage();
 			}) }, 'Clear log')));
