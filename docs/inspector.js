@@ -20,6 +20,7 @@ class Inspector {
 		this.masterId = null;
 		this.netNodeCache = {}; // Cache for calculated node positions
 		this.bomCache = {}; // Cache for projected BOM coordinates
+		this.layersChosen = false;   // user has explicitly picked layers (an empty selection is valid then)
 
 		// Cache for image dimensions to avoid async bitmap creation on every render
 		this.resolutionCache = {};
@@ -119,7 +120,7 @@ class Inspector {
 			this.sidebarList.appendChild(row);
 		});
 
-		if(this.visibleIds.size === 0) {
+		if(this.visibleIds.size === 0 && !this.layersChosen) {
 			const isDesktop = window.matchMedia("(min-width: 800px)").matches;
 			const nextVisible = new Set();
 
@@ -141,6 +142,33 @@ class Inspector {
 
 		this.updateNetUI();
 		await this.renderGrid();
+	}
+
+	restoreLayers() {
+		const st = (typeof currentBomId !== 'undefined' && currentBomId) ? (ViewState.get(currentBomId).inspect || {}) : {};
+		if (Array.isArray(st.visible)) {
+			const vis = new Set(st.visible), known = new Set(st.known || []);
+			// images added since the last save are shown by default
+			this.visibleIds = new Set(bomImages.map(i => i.id).filter(id => vis.has(id) || !known.has(id)));
+			this.layersChosen = true;
+		} else { this.visibleIds = new Set(); this.layersChosen = false; }
+	}
+
+	saveLayers() {
+		if (typeof currentBomId === 'undefined' || !currentBomId) return;
+		ViewState.patch(currentBomId, 'inspect', { visible: [...this.visibleIds], known: bomImages.map(i => i.id) });
+	}
+
+	saveViews() {   // per-image zoom/pan, stored as image-centre + scale (independent of grid layout)
+		if (typeof currentBomId === 'undefined' || !currentBomId) return;
+		const views = {};
+		for (const [id, v] of Object.entries(this.viewers)) {
+			if (!v.userInteracted || !v.bmp || !v.canvas.width || !v.t.k) continue;
+			views[id] = { k: v.t.k, cx: (v.canvas.width / 2 - v.t.x) / v.t.k, cy: (v.canvas.height / 2 - v.t.y) / v.t.k };
+		}
+		if (!Object.keys(views).length) return;
+		const old = ViewState.get(currentBomId).inspect?.views || {};
+		ViewState.patch(currentBomId, 'inspect', { views: { ...old, ...views } });
 	}
 
 	async selectBestMobilePair(sortedImgs, selectionSet) {
@@ -212,6 +240,7 @@ class Inspector {
 				if (v.t) savedStates[id] = { t: { ...v.t }, interacted: v.userInteracted || false };
 			});
 		}
+		const persistedViews = (typeof currentBomId !== 'undefined' && currentBomId && ViewState.get(currentBomId).inspect?.views) || {};
 
 		this.grid.innerHTML = '';
 		this.viewers = {};
@@ -358,13 +387,16 @@ class Inspector {
 					this.updateTraceRenderCache();
 					this.needsSync = false;
 				}
+				this.saveViews();
 			});
 
-			cvs.addEventListener('wheel', () => { viewer.userInteracted = true; });
+			cvs.addEventListener('wheel', () => { viewer.userInteracted = true; this.saveViews(); });
 
 			viewer.onMouseMove = (x, y) => {
 				if(this.masterId === id) this.syncCursors(id, x, y);
 			};
+
+			const pv = savedStates[id] ? null : persistedViews[id];
 
 			const updateView = () => {
 				if (!viewer.bmp || cvs.width < 20 || cvs.height < 20) return;
@@ -373,6 +405,10 @@ class Inspector {
 					stateRestored = true;
 					viewer.userInteracted = true;
 					viewer.draw();
+				}
+				else if (pv && !stateRestored) {
+					viewer.t = { k: pv.k, x: cvs.width / 2 - pv.cx * pv.k, y: cvs.height / 2 - pv.cy * pv.k };
+					stateRestored = true; viewer.userInteracted = true; viewer.draw();
 				}
 				else if (!viewer.userInteracted) {
 					viewer.fit();
@@ -439,6 +475,7 @@ class Inspector {
 	toggleLayer(id, isVisible) {
 		if(isVisible) this.visibleIds.add(id);
 		else this.visibleIds.delete(id);
+		this.layersChosen = true; this.saveLayers();
 		this.renderGrid();
 	}
 

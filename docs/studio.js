@@ -25,6 +25,8 @@ const PIN_HELP_HTML = `
 let db = null, deviceList = [], currentDeviceId = null, bomList = [], currentBomId = null, bomData = [], bomImages = [], currentImgId = null, sortMode = 'none', editingIndex = -1, mapState = { scale: 1, x: 0, y: 0, isDragging: false, startX: 0, startY: 0 };
 let skipNextFit = false;
 let returnToMap = false;
+let restoredFor = null;      // board whose saved view state was already applied
+let pendingMapView = null;   // saved Images-tab view, consumed by the next fitMap()
 let spyglass = null;
 let isMainViewActive = true; // Tracks if Spyglass is showing the actual source image
 let schemaSelect = null;   // consumed by the next SCHEMA_INIT
@@ -124,6 +126,7 @@ class PcbDatabase {
 // reusable device/board switch (what switchDevice/switchBom do, but by id)
 async function selectDeviceBoard(devId, boardId) {
 	resetStickyEditor();
+	if (boardId) ViewState.setDeviceBoard(devId, boardId);
 	const devChanged = devId !== currentDeviceId;
 	if (boardId) localStorage.setItem('pcb_board_id', boardId);   // loadDeviceBoms reads it
 	if (devChanged) {
@@ -209,6 +212,7 @@ async function init() {
 	if (!(await DeepLink.handleLocation())) {
 		const startupTab = localStorage.getItem('pcb_startup_tab');
 		if (startupTab) { localStorage.removeItem('pcb_startup_tab'); setTimeout(() => switchView(startupTab), 100); }
+		else { const t = ViewState.get(currentBomId).ui?.tab; if (t && t !== 'list') setTimeout(() => switchView(t), 100); }
 	}
 
 	// Reference data (SMD marking codes, KiCad footprints): imported once, in the background, like the KiCad symbols in Schema.
@@ -272,9 +276,10 @@ async function loadDeviceBoms() {
 			});
 			s.appendChild(grp);
 		}
-		const lastBom = localStorage.getItem('pcb_board_id');
+		const lastBom = (await ViewState.getDeviceBoard(currentDeviceId)) || localStorage.getItem('pcb_board_id');
 		currentBomId = (lastBom && bomList.find(b => b.id === lastBom)) ? lastBom : bomList[0].id;
 		s.value = currentBomId;
+		ViewState.setDeviceBoard(currentDeviceId, currentBomId);
 	}
 	await loadProjectData();
 }
@@ -284,8 +289,19 @@ async function switchBom() {
 	if (cvManager) cvManager.clearFeats();
 	currentBomId = document.getElementById('bom-select').value;
 	localStorage.setItem('pcb_board_id', currentBomId);
+	ViewState.setDeviceBoard(currentDeviceId, currentBomId);
 	currentImgId = null;
 	await loadProjectData();
+}
+
+function restoreBomSelection(vs) {
+	const id = vs.bom && vs.bom.compId;
+	const c = id && bomData.find(x => x.id === id);
+	if (!c) return;
+	fillFormFromData(c);
+	document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('editing'));
+	const row = document.querySelector(`#bom-body tr[data-id="${CSS.escape(c.id)}"]`);
+	if (row) { row.classList.add('editing'); row.scrollIntoView({ block: 'center' }); }
 }
 
 async function loadProjectData() {
@@ -293,10 +309,9 @@ async function loadProjectData() {
 	const refreshViews = async () => {
 		if (window.netManager) window.netManager.render();
 		if (window.inspector) {
-			// Clear previous selection as IDs are no longer valid
-			window.inspector.visibleIds.clear();
-			window.inspector.activeNet = null; // Reset active net
-			await window.inspector.init(); // Rebuild sidebar & grid
+			window.inspector.restoreLayers();
+			window.inspector.activeNet = null;
+			await window.inspector.init();
 		}
 		const schemaView = document.getElementById('view-schema');
 		if (schemaView && schemaView.classList.contains('active')) {
@@ -305,6 +320,7 @@ async function loadProjectData() {
 	};
 
 	if (!currentBomId) {
+		restoredFor = null;
 		bomData = [];
 		bomImages = [];
 		renderList();
@@ -334,6 +350,16 @@ async function loadProjectData() {
 		}
 	}
 
+	const vs = await ViewState.load(currentBomId);
+	const fresh = restoredFor !== currentBomId;     // false when only reloading after Save/import
+	restoredFor = currentBomId;
+	if (fresh) {
+		const m = vs.map;
+		const ok = m && bomImages.some(i => i.id === m.imgId);
+		if (ok) currentImgId = m.imgId;
+		pendingMapView = ok && m.scale > 0 ? m : null;
+	}
+
 	const imgSel = document.getElementById('image-select');
 	imgSel.innerHTML = '';
 	if (bomImages.length > 0) {
@@ -354,6 +380,7 @@ async function loadProjectData() {
 	}
 
 	renderList();
+	if (fresh) restoreBomSelection(vs);
 
 	// Refresh Nets and Inspector with new data
 	await refreshViews();
@@ -381,6 +408,7 @@ async function createNewBom() {
 		const id = uuid();
 		await db.addProject({ id, deviceId: currentDeviceId, name: n, section: sec, lastModified: Date.now(), sortMode: 'none' });
 		currentBomId = id;
+		ViewState.setDeviceBoard(currentDeviceId, id);
 		await loadDeviceBoms();
 	}
 }
@@ -455,9 +483,11 @@ async function deleteCurrentDevice() {
 				overlaps.forEach(ov => store.delete(ov.id));
 				await new Promise(r => tx.oncomplete = r);
 			}
+			ViewState.remove(board.id)
 			await db.deleteProject(board.id);
 		}
 
+		ViewState.removeDevice(currentDeviceId);
 		await db._tx('devices', 'readwrite', s => s.delete(currentDeviceId));
 		history.back();
 
@@ -507,6 +537,7 @@ async function addPart() {
 
 	await db.addComponent(c);
 	document.getElementById('inp-id').value = c.id;
+	ViewState.patch(currentBomId, 'bom', { compId: c.id });
 	await loadProjectData();
 
 	if (returnToMap) { switchView('map'); returnToMap = false; }
@@ -529,6 +560,7 @@ async function deleteCurrentPart() {
 
 	if (await confirmAction("Delete this component?", "Delete")) {
 		await db.deleteComponent(id);
+		ViewState.patch(currentBomId, 'bom', { compId: null });
 		await loadProjectData();
 		resetStickyEditor(); // Clear the form/images after deletion
 	}
@@ -1494,6 +1526,7 @@ function confirmAction(message, btnText = "Confirm") {
 }
 
 function switchView(v) {
+	if (currentBomId && ['list','map','nets','inspect','schema'].includes(v)) ViewState.patch(currentBomId, 'ui', { tab: v });
 	// UI Toggles
 	document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
 	document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
@@ -1530,13 +1563,14 @@ function switchView(v) {
 		const frame = document.getElementById('schema-frame');
 		if (!frame) return;
 		const mc = document.querySelector('.main-content');
+		const ss = ViewState.get(currentBomId).schema;
 		const msg = {
 			type: 'SCHEMA_INIT',
 			boardId: currentBomId,
 			deviceId: currentDeviceId,
 			width: mc ? mc.clientWidth : window.innerWidth,
 			height: mc ? mc.clientHeight : window.innerHeight,
-			select: schemaSelect
+			select: schemaSelect || (ss && (ss.comp || ss.net) ? { comp: ss.comp, net: ss.net, restore: true } : null)
 		};
 		schemaSelect = null;
 		if (!frame._schemaReady) {
@@ -1631,6 +1665,7 @@ async function removePart(idx) {
 async function clearCurrentBom() {
 	if (await confirmAction("Clear ALL components from this board?", "Clear All")) {
 		await db.clearComponents(currentBomId);
+		ViewState.patch(currentBomId, 'bom', { compId: null });
 		await loadProjectData();
 		resetStickyEditor();
 	}
@@ -1638,6 +1673,7 @@ async function clearCurrentBom() {
 async function deleteBom() {
 	if (bomList.length < 1) return;
 	if (await confirmAction("Delete this Board and all its content?", "Delete Board")) {
+		ViewState.remove(currentBomId);
 		await db.deleteProject(currentBomId);
 		history.back();
 		await loadDeviceBoms();
@@ -1784,11 +1820,15 @@ window.addEventListener('message', async e => {
 		if (frame) clearInterval(frame._schemaTimer);
 	}
 
+	else if (e.data?.type === 'SCHEMA_SELECT') {
+		if (e.data.boardId === currentBomId) ViewState.patch(currentBomId, 'schema', { comp: e.data.comp, net: e.data.net });
+	}
 });
 
 // --- SPYGLASS & MAP (ENHANCED) ---
 async function showImage(id) {
 	currentImgId = id;
+	ViewState.patch(currentBomId, 'map', { imgId: id });
 	const imgSel = document.getElementById('image-select');
 	if (imgSel && imgSel.value !== id) imgSel.value = id;
 	const imgObj = bomImages.find(i => i.id === id);
@@ -1804,19 +1844,28 @@ async function showImage(id) {
 	renderPins();
 }
 function fitMap() {
-	if (skipNextFit) { skipNextFit = false; return; }
+	if (skipNextFit) { skipNextFit = false; pendingMapView = null; return; }
 	const img = document.getElementById('map-content').querySelector('.pcb-image');
 	if (!img) return;
 	if (img.naturalWidth === 0) { img.onload = () => fitMap(); return; }
 	const viewport = document.getElementById('map-viewport');
 	const vw = viewport.clientWidth; const vh = viewport.clientHeight;
 	if (vw === 0 || vh === 0) return;
-	const scale = Math.min(vw / img.naturalWidth, vh / img.naturalHeight);
-	mapState = { scale: scale, x: (vw - img.naturalWidth * scale) / 2, y: (vh - img.naturalHeight * scale) / 2, isDragging: false };
-	updateTransform();
+	if (pendingMapView && pendingMapView.imgId === currentImgId) {
+		const m = pendingMapView; pendingMapView = null;
+		const s = Math.max(0.1, Math.min(10, m.scale));
+		mapState = { scale: s, x: vw / 2 - m.cx * s, y: vh / 2 - m.cy * s, isDragging: false };
+		updateTransform();
+		return;
+	}
 }
-function switchImage() { showImage(document.getElementById('image-select').value); setTimeout(fitMap, 50); }
+function switchImage() {
+	pendingMapView = null;
+	showImage(document.getElementById('image-select').value);
+	setTimeout(fitMap, 50);
+}
 async function locateComponent(imgId, x, y) {
+	pendingMapView = null;
 	if (!imgId || x === undefined || y === undefined) return;
 
 	// 1. Switch to Map Tab
@@ -2017,7 +2066,18 @@ function renderPins() {
 		}
 	});
 }
-function updateTransform() { document.getElementById('map-content').style.transform = `translate(${mapState.x}px, ${mapState.y}px) scale(${mapState.scale})`; }
+function saveMapView() {
+	const vp = document.getElementById('map-viewport'), img = document.querySelector('#map-content .pcb-image');
+	if (!currentBomId || !currentImgId || !img || img.dataset.id !== currentImgId) return;
+	if (!document.getElementById('view-map').classList.contains('active') || !vp.clientWidth) return;
+	const s = mapState.scale;
+	ViewState.patch(currentBomId, 'map', { imgId: currentImgId, scale: s,
+		cx: (vp.clientWidth / 2 - mapState.x) / s, cy: (vp.clientHeight / 2 - mapState.y) / s });
+}
+function updateTransform() {
+	document.getElementById('map-content').style.transform = `translate(${mapState.x}px, ${mapState.y}px) scale(${mapState.scale})`;
+	saveMapView();
+}
 const viewport = document.getElementById('map-viewport');
 viewport.addEventListener('wheel', e => {
 	e.preventDefault();
@@ -2176,6 +2236,7 @@ async function editCompFromMap(id, e) {
 	}, 50); // Small delay to ensure view transition allows scrolling
 }
 async function fillFormFromData(c) {
+	ViewState.patch(currentBomId, 'bom', { compId: c.id || null });
 	// Reset state: Default view is always Main
 	isMainViewActive = true;
 

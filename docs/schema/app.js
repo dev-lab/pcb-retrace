@@ -12,7 +12,7 @@ import { buildAndRoute, initWireBender, fitView, routeWires } from './layout.js'
 import { render } from './draw.js';
 import { initInteraction } from './interaction.js';
 import { pushHistory } from './history.js';
-import { initUI, updateSidePanels, setStatus, showProperties, showNetProperties } from './ui.js';
+import { initUI, updateSidePanels, setStatus, showProperties, showNetProperties, armSelectionSync } from './ui.js';
 import { initPostMessageListener, setIOCallbacks } from './io.js';
 import { parseFromStudioDB, parseFileContent } from './parsers.js';
 import { db, TYPE_KEY_TO_CT } from './db.js';
@@ -63,6 +63,7 @@ export function applyPinOverrides(comp) {
  * Load a board from IndexedDB.
  */
 export async function loadBoard(boardId, deviceId) {
+	armSelectionSync(false);
 	if (!boardId) {
 		console.warn('[schema] loadBoard called with no boardId');
 		S.hasData = false;
@@ -84,6 +85,7 @@ export async function loadBoard(boardId, deviceId) {
 
 	setStatus('Loading…', '');
 	try {
+		armSelectionSync(false);
 		const [studioComps, studioNets] = await Promise.all([
 			db.getComponentsByBoard(boardId),
 			db.getNetsByBoard(boardId),
@@ -115,6 +117,7 @@ export async function loadBoard(boardId, deviceId) {
 		S.zoom = _schema.viewportZoom || 1;
 		S.viewX = _schema.viewportX || 0;
 		S.viewY = _schema.viewportY || 0;
+		S.keepView = !!(_schema.viewportSet || _schema.viewportZoom !== 1 || _schema.viewportX || _schema.viewportY);
 
 		// Ingest parsed netlist into S
 		await _ingestParsed(parsed, studioComps, boardId);
@@ -128,10 +131,20 @@ export async function loadBoard(boardId, deviceId) {
 		if (sel) {
 			const c = sel.comp && S.components.find(x => x.ref === sel.comp);
 			const n = sel.net && S.nets.find(x => x.name === sel.net);
-			if (c) { S.selectedComp = c.id; S.selectedNet = null; S.zoom = Math.max(S.zoom, 0.8); S.viewX = -c.x * S.zoom; S.viewY = -c.y * S.zoom; showProperties(c); }
-			else if (n) { S.selectedNet = n.name; S.selectedComp = null; showNetProperties(n); }
+			if (c) {
+				S.selectedComp = c.id; S.selectedNet = null;
+				if (!sel.restore) { S.zoom = Math.max(S.zoom, 0.8); S.viewX = -c.x * S.zoom; S.viewY = -c.y * S.zoom; }
+				showProperties(c);
+				if (sel.restore) document.getElementById('right-panel')?.classList.remove('open');   // don't pop the panel open on mobile
+			} else if (n) {
+				S.selectedNet = n.name;
+				S.selectedComp = null;
+				showNetProperties(n);
+				if (sel.restore) document.getElementById('right-panel')?.classList.remove('open');
+			}
 			updateSidePanels(); render();
 		}
+		armSelectionSync(true);
 	} catch (err) {
 		console.error('[app] loadBoard error:', err);
 		setStatus('Load error — see console', 'err');
@@ -439,11 +452,13 @@ export function saveComponentLayout(compId) {
 // Debounced — writes at most once per 500ms.
 export function saveViewport() {
 	if (!_schema) return;
+	S.keepView = true;
 	clearTimeout(_vpTimer);
 	_vpTimer = setTimeout(async () => {
 		_schema.viewportZoom = S.zoom;
 		_schema.viewportX = S.viewX;
 		_schema.viewportY = S.viewY;
+		_schema.viewportSet = true;
 		await db.saveSchema(_schema);
 	}, 500);
 }
@@ -485,7 +500,7 @@ function resizeCanvas() {
 	if (w > 0 && h > 0) {
 		canvas.width = w;
 		canvas.height = h;
-		if (S.hasData) fitView();
+		if (S.hasData && !S.keepView) fitView(false);
 		else render();
 	}
 }
@@ -532,6 +547,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 	initWireBender();
 
 	initInteraction(saveComponentLayout, saveViewport);
+	S.onViewChange = saveViewport;
 	initUI(MODE, importNetlistStandalone, resetLayout, hasLayoutData);
 	// console.log('[schema] init complete');
 

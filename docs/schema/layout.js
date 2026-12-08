@@ -239,7 +239,7 @@ async function _dispatch() {
 }
 
 // ── Viewport ──────────────────────────────────────────────────
-export function fitView() {
+export function fitView(persist = true) {
 	if (!S.components.length) return;
 	let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
 	S.components.forEach(c => {
@@ -252,6 +252,7 @@ export function fitView() {
 	S.viewX = -((x1 + x2) / 2) * S.zoom;
 	S.viewY = -((y1 + y2) / 2) * S.zoom;
 	render();
+	if (persist && S.onViewChange) S.onViewChange();
 }
 
 // ── Public API  ───────────────────────────────────────────────

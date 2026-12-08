@@ -13,6 +13,16 @@ import { pushHistory, undo, discardLastHistory } from './history.js';
 import { fitView, routeWires }		from './layout.js';
 import { importSelectedFromZip, importSymbolsFromText } from './kicad.js';
 
+let _selTrack = false, _lastSel = null;
+const _selKey = () => JSON.stringify([S.components.find(c => c.id === S.selectedComp)?.ref || null, S.selectedNet || null]);
+export function armSelectionSync(on) { _selTrack = on; if (on) _lastSel = _selKey(); }
+function _syncSelection() {
+	if (!_selTrack || !window._embeddedMode) return;
+	const k = _selKey(); if (k === _lastSel) return;
+	_lastSel = k;
+	const [comp, net] = JSON.parse(k);
+	window.parent.postMessage({ type: 'SCHEMA_SELECT', boardId: window._boardId, comp, net }, location.origin);
+}
 // ── Toast notification ────────────────────────────────────────
 let _toastTimer;
 export function toast(msg, type = '') {
@@ -358,6 +368,7 @@ export function updateSidePanels() {
 		};
 		cl.appendChild(d);
 	});
+	_syncSelection();
 }
 
 // ── Export modal ───────────────────────────────────────────────
