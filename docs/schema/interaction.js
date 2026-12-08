@@ -13,7 +13,7 @@ import { render } from './draw.js';
 import { pushHistory, undo } from './history.js';
 import {
 	showProperties, showNetProperties,
-	showDefaultProps, updateSidePanels, toast,
+	showDefaultProps, updateSidePanels, toast, copySchemaLink,
 } from './ui.js';
 
 // Autosave callbacks injected by app.js
@@ -90,6 +90,7 @@ function _showContextMenu(screenX, screenY, comp) {
 				import('./ui.js').then(m => m.showReplaceSymbolModal(comp));
 			}
 		},
+		...(window._embeddedMode ? [{ label: '🔗 Copy link', action: () => copySchemaLink({ comp: comp.ref }) }] : []),
 	];
 
 	if (comp.type === 'KICAD') {

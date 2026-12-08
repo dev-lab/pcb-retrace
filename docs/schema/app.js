@@ -12,7 +12,7 @@ import { buildAndRoute, initWireBender, fitView, routeWires } from './layout.js'
 import { render } from './draw.js';
 import { initInteraction } from './interaction.js';
 import { pushHistory } from './history.js';
-import { initUI, updateSidePanels, setStatus } from './ui.js';
+import { initUI, updateSidePanels, setStatus, showProperties, showNetProperties } from './ui.js';
 import { initPostMessageListener, setIOCallbacks } from './io.js';
 import { parseFromStudioDB, parseFileContent } from './parsers.js';
 import { db, TYPE_KEY_TO_CT } from './db.js';
@@ -124,6 +124,14 @@ export async function loadBoard(boardId, deviceId) {
 			'ok',
 			`${S.components.length}📦 ${S.nets.length}〰`
 		);
+		const sel = window._pendingSelect; window._pendingSelect = null;
+		if (sel) {
+			const c = sel.comp && S.components.find(x => x.ref === sel.comp);
+			const n = sel.net && S.nets.find(x => x.name === sel.net);
+			if (c) { S.selectedComp = c.id; S.selectedNet = null; S.zoom = Math.max(S.zoom, 0.8); S.viewX = -c.x * S.zoom; S.viewY = -c.y * S.zoom; showProperties(c); }
+			else if (n) { S.selectedNet = n.name; S.selectedComp = null; showNetProperties(n); }
+			updateSidePanels(); render();
+		}
 	} catch (err) {
 		console.error('[app] loadBoard error:', err);
 		setStatus('Load error — see console', 'err');

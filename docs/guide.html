@@ -107,6 +107,7 @@
 		<li><strong>Correcting nodes:</strong> Click a node to rename or delete it. Drag a blue (directly placed) node to move it; green nodes are projections from another image.</li>
 		<li><strong>Checking nets:</strong> The Nets tab flags nodes that are not in <code>Ref.Pin</code> format (e.g. <code>R1.1</code>), nodes used in more than one net, and empty nets. Press the <em>Issues</em> button to show only the problems; <em>Fix</em> on a net offers to delete it, rename a node, or merge it into the net it conflicts with.</li>
 		<li><strong>Export:</strong> In the Nets tab, you can export a <code>.net</code> (KiCad) and <code>.cir</code> (SPICE) netlist to help verify your reverse engineering in a professional EDA tool. For a drawn schematic, see Step 4.</li>
+		<li><strong>Links:</strong> Press <strong>&#128279;</strong> (BOM form, Images toolbar, a net in the Nets tab, or the Properties panel and right-click menu in Schema) to copy a hyperlink to exactly this component, net, image area or schematic part. Paste it into a defect or user story in Redmine, Jira, Bugzilla and similar systems. See <a href="#links">chapter 8</a>.</li>
 	</ul>
 
 	<h3>Step 4: Schematic Generation (Schema ReTrace)</h3>
@@ -160,7 +161,7 @@
 		<li><strong>Device Export (ZIP):</strong> Full backup: all boards, images, BOM, nets, stitching and schematic layouts, plus the KiCad symbols those layouts use. You can protect it with a passphrase (AES-256).</li>
 		<li><strong>Board Export (ZIP):</strong> The same for a single board.</li>
 		<li><strong>Encrypted ZIPs:</strong> <code>README.txt</code> stays readable; everything else needs the passphrase. Open them with 7-Zip (Windows), The Unarchiver or Keka (macOS) or p7zip / GNOME Archive Manager (Linux). The built-in macOS Archive Utility and the Linux <code>unzip</code> command cannot open AES-256 ZIPs. PCB ReTrace asks for the passphrase itself when you import such a file.</li>
-		<li><strong>Import:</strong> Use the &#128194; button, drag and drop a ZIP (or an image) onto the window, or use &#127760; to load a ZIP from a URL. If the device or board already exists, a newer copy replaces the local content (items missing from the file are removed), while an older copy only adds what is missing.</li>
+		<li><strong>Import:</strong> Use the &#128194; button, drag and drop a ZIP (or an image) onto the window, or use &#127760; to load a ZIP from a URL. If the device or board already exists, a newer copy replaces the local content (items missing from the file are removed), while an older copy only adds what is missing. Imports are also checked: files containing unsafe names (markup characters in references or net names) are rejected.</li>
 		<li><strong>CSV Export:</strong> Standard spreadsheet export of the BOM for ordering.</li>
 		<li><strong>KiCad netlist (.net) and SPICE (.cir):</strong> From the Nets tab: identified components and traced nets, for use in PCB design software or simulators.</li>
 		<li><strong>KiCad schematic (.kicad_sch):</strong> From the Schema tab (see Step 4).</li>
@@ -206,12 +207,47 @@
 	<p>Components that already have a KiCad symbol are never changed, and a symbol is only used if it has enough pins for the connected pins. The rotation of 2-pin parts is adjusted so a resistor that was horizontal stays horizontal.</p>
 	<p>Rules are edited in <strong>&#9881; Settings &rarr; Symbol mapping</strong>: reference letters, optional description words, an optional value pattern, and the symbol (searchable with <code>lib:</code>, <code>name:</code>, <code>fp:</code>, <code>pins:</code>; the symbols themselves are managed in <strong>&#9881; Settings &rarr; Symbol libraries</strong>). They apply to all devices and boards. <em>Resolve newly generated components automatically</em> is <strong>off by default</strong>; when you turn it on, only components that appear for the first time in a schematic are resolved, never existing diagrams.</p>
 
-	<h2>8. Sharing & Deep Links</h2>
-	<p>You can share a device setup by hosting the exported ZIP file on a public server and creating a "Deep Link" to it.</p>
+	<h2 id="links">8. Links & Deep Links</h2>
 
-	<h3>URL Format</h3>
-	<p>Append `?import={URL}` to the studio address:</p>
+	<h3>Links to a part of a device (for bug trackers)</h3>
+	<p>When you repair or investigate something, the defect report usually lives in a tracking system. PCB ReTrace can create a hyperlink to a precise place, so anyone who has the device in their browser can jump straight there from the ticket.</p>
+
+	<h4>Creating a link</h4>
+	<p>Press the <strong>&#128279;</strong> button:</p>
+	<ul>
+		<li><strong>BOM tab:</strong> in the component form (next to &#10024;). Links to that component.</li>
+		<li><strong>Images tab:</strong> in the toolbar. Links to the image and the area currently on screen (centre and zoom).</li>
+		<li><strong>Nets tab:</strong> on a net's row. Links to that net in the Inspect view.</li>
+		<li><strong>Schema tab:</strong> in the Properties panel of a selected component or net, and in the right-click menu of a component. Links to that part of the schematic.</li>
+	</ul>
+	<p>A dialog shows the <strong>caption</strong>, created from what you linked (for example <code>R12 (10k) &mdash; Mainboard / Multimeter X</code> or <code>Net VCC &mdash; Mainboard / Multimeter X</code>), which you can edit. Choose the format and press <em>Copy</em>:</p>
+	<ul>
+		<li><strong>Markdown:</strong> <code>[caption](link)</code></li>
+		<li><strong>HTML:</strong> an <code>&lt;a&gt;</code> element. It is also copied as rich text, so it can be pasted into WYSIWYG editors such as Jira's.</li>
+		<li><strong>Plain URL:</strong> just the address.</li>
+	</ul>
+	<p>The last format you used is remembered. For image links, <em>Include image position</em> can be turned off to link to the image only.</p>
+
+	<h4>What is in a link</h4>
+	<p>A link looks like <code>https://pcb.etaras.com/studio.html#link?dev=Multimeter%20X&amp;board=Mainboard&amp;comp=R12</code>. It uses <strong>names</strong>, not internal IDs, so it works in any browser where the device was imported. Image positions are stored as <strong>fractions</strong> of the image width and height, so they are independent of image resolution and screen size. Schematic links name the component or net only, because auto layout moves things around. Everything after the <code>#</code> stays in the browser and is not sent to a web server.</p>
+	<div class="tip-box"><strong>Names are the identity.</strong> Renaming a device, board or image breaks links created earlier. Anyone who can read the ticket can see the device, board, component and net names inside the link.</div>
+
+	<h4>Opening a link</h4>
+	<ul>
+		<li>PCB ReTrace selects the device and board and goes to the target: the BOM row, the image area, the net in Inspect, or the component or net in Schema.</li>
+		<li>Names are matched ignoring upper/lower case. If several devices, boards or images have the same name, you are asked which one is meant.</li>
+		<li>If the device is not in your browser, you are told so. <strong>Links never download or import anything.</strong> Import the device ZIP first (section 5), then open the link again.</li>
+		<li>If the component form holds unsaved edits, you are asked before they are discarded.</li>
+		<li>Links only navigate. They never change data, send anything to an AI, or change settings. They are ignored when the page is shown inside a frame on another site.</li>
+	</ul>
+	<p>A defect can simply contain several links (a component, a net, an image area, a schematic part) in its description. The ticket itself is the record of the repair, and no extra data model is needed in PCB ReTrace.</p>
+
+	<h3>Sharing a whole device (import link)</h3>
+	<p>You can share a device setup by hosting the exported ZIP file on a public server and creating an import link to it. Append <code>?import={URL}</code> to the studio address:</p>
 	<code>https://pcb.etaras.com/studio.html?import=https://example.com/my-device.zip</code>
+	<div class="warn-box">
+		<strong>Only open import links you trust.</strong> The address must be <code>https://</code> (plain <code>http://</code> works only for <code>localhost</code>). PCB ReTrace shows the host and asks for confirmation before it downloads anything. If the device already exists, boards that are not in the file are removed when you confirm the merge.
+	</div>
 
 	<h3>Server Requirements (CORS)</h3>
 	<div class="warn-box">

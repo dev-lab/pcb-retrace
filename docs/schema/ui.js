@@ -23,6 +23,14 @@ export function toast(msg, type = '') {
 	_toastTimer = setTimeout(() => { el.className = type || ''; }, 2600);
 }
 
+// ── Deep links (Studio's DeepLink module lives in the parent window) ──
+export function copySchemaLink(target) {
+	let dl = null;
+	try { dl = window.parent !== window ? window.parent.DeepLink : null; } catch (_) {}   // cross-origin parent throws
+	if (!dl) { toast('Links are available when Schema is opened inside Studio', 'warn'); return; }
+	dl.openDialog(Object.assign({ view: 'schema' }, target));
+}
+
 // ── Status bar ────────────────────────────────────────────────
 export function setStatus(msg, type = '', shortMsg = null) {
 	const el = document.getElementById('status-msg');
@@ -120,12 +128,13 @@ export function showProperties(comp) {
 
 				return `<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 0;border-bottom:1px solid var(--border)">
 					${mappingUi}
-					<span style="color:${p.net ? getNetColor(p.net) : 'var(--border)'}">${p.net || '—'}</span>
+					<span style="color:${p.net ? getNetColor(p.net) : 'var(--border)'}">${p.net ? escHtml(p.net) : '—'}</span>
 				</div>`;
 			}).join('')}
 		</div>
 		<div style="margin-top:8px">
 			<button class="btn accent" id="pa" style="width:100%">Apply</button>
+			${window._embeddedMode ? '<button class="btn" id="pl" style="width:100%;margin-top:6px">🔗 Copy link</button>' : ''}
 		</div>
 		<div style="margin-top:8px;color:var(--text2);font-size:10px;line-height:1.6">
 			Right-click / long-press to rotate or replace.
@@ -274,7 +283,8 @@ export function showProperties(comp) {
 		showProperties(comp);
 		toast('Updated ' + comp.ref);
 	};
-
+	const plBtn = document.getElementById('pl');
+	if (plBtn) plBtn.onclick = () => copySchemaLink({ comp: comp.ref });
 }
 
 export function showNetProperties(net) {
@@ -291,12 +301,15 @@ export function showNetProperties(net) {
 	document.getElementById('prop-panel').innerHTML = `
 		<div class="prop-row">
 			<div class="prop-label">Net</div>
-			<div class="prop-val" style="color:${col}">${escHtml(net.name)}</div>
+			<div class="prop-val" style="color:${safeColor(col)}">${escHtml(net.name)}</div>
 		</div>
 		<div class="prop-row">
 			<div class="prop-label">Connections (${(net.nodes || new Array()).length})</div>
 			${rows || '<div style="color:var(--text2);font-size:10px">No connections</div>'}
-		</div>`;
+		</div>
+		${window._embeddedMode ? '<button class="btn" id="nl" style="width:100%;margin-top:8px">🔗 Copy link</button>' : ''}`;
+	const nlBtn = document.getElementById('nl');
+	if (nlBtn) nlBtn.onclick = () => copySchemaLink({ net: net.name });
 }
 
 export function showDefaultProps() {
@@ -336,8 +349,8 @@ export function updateSidePanels() {
 		const d = document.createElement('div');
 		d.className = 'comp-item' + (S.selectedComp === c.id ? ' selected' : '');
 		d.innerHTML = `<span class="cdot" style="background:${compColor(c.type)}"></span>
-									 <span>${c.ref}</span>
-									 <span style="margin-left:auto;color:var(--text2);font-size:10px">${c.value}</span>`;
+									 <span>${escHtml(c.ref)}</span>
+									 <span style="margin-left:auto;color:var(--text2);font-size:10px">${escHtml(c.value)}</span>`;
 		d.onclick = () => {
 			if (window.innerWidth <= 800) document.getElementById('left-panel')?.classList.remove('open');
 			S.selectedComp = c.id; S.selectedWire = null; S.selectedNet = null;

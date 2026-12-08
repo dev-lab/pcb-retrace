@@ -20,6 +20,7 @@ It runs 100% client-side using HTML5, Vanilla JS, and WebAssembly. Your photos, 
 * **Netlist Tracing:** Click-to-trace connectivity with smart pin naming, and export to **KiCad** compatible netlists (`.net`) and SPICE netlists (`.cir`).
   * **Trace overlay:** nets are auto-routed between their pins and drawn over all photos (including the other side of the board), with an inactive-nets toggle and a re-route button.
   * **Net checker:** flags invalid `Ref.Pin` names, duplicate nodes and empty nets, and can merge conflicting nets.
+* **Deep links for bug trackers:** copy a hyperlink to a component, a net, an image area or a part of the schematic as **Markdown, HTML or a plain URL**, with an automatically generated caption (for example `R12 (10k) — Mainboard / Multimeter X`). Paste it into Redmine, Jira, Bugzilla and similar systems; anyone with the device imported lands on exactly that spot. Links use names and relative image coordinates (not internal IDs), live in the URL fragment, are read-only and never download or import anything.
 * **Schematic Generation (Schema ReTrace):** Generate and route schematic diagrams from traced nets.
   * **Interactive Editing:** Drag components, rotate/mirror them, replace symbols, edit pin mapping, with undo and keyboard shortcuts. *Re-route* keeps your layout; *Auto Layout* recomputes it.
   * **KiCad Libraries:** Import `.kicad_sym` libraries or ZIP archives (Settings → Symbol libraries) to assign standard symbols to components.
@@ -33,7 +34,7 @@ It runs 100% client-side using HTML5, Vanilla JS, and WebAssembly. Your photos, 
   * Air-core Coil Calculator
 * **Backup and sharing:** export a device or a single board as a ZIP (images, BOM, nets, stitching, schematic layouts), optionally protected with an AES-256 passphrase; import by file, drag and drop, or URL. API keys, AI logs and the reference databases are never exported.
 * **Storage overview:** Settings → Storage shows what uses space in your browser and can request persistent storage.
-* **Privacy First:** All project data is stored in your browser's IndexedDB. It is not uploaded anywhere unless you set up and use an AI profile.
+* **Privacy First:** All project data is stored in your browser's IndexedDB. It is not uploaded anywhere unless you set up and use an AI profile. Imported files are validated (identifiers and component, net and node names must be free of markup characters) and all imported text is escaped when displayed.
 
 ## 🤖 AI features (optional)
 
@@ -86,10 +87,24 @@ There are no build tools, so you can run it from the source, but it must be serv
 
 ## 🔗 Sharing & Deep Links
 
-You can easily share a reverse-engineered device setup by hosting an exported ZIP file on a public server (like GitHub Pages) and creating a deep link. 
+### Links to a part of a device
 
-Append `?import={URL}` to the studio address:
+Press **🔗** in the BOM form, the Images toolbar, a row of the Nets tab, or the Properties panel / context menu of the Schema view. PCB ReTrace builds a link such as:
+
+`https://pcb.etaras.com/studio.html#link?dev=Multimeter%20X&board=Mainboard&comp=R12`
+
+* **Names, not IDs:** `dev`, `board`, `comp`, `net`, `node` and `img` are names, matched case-insensitively. If several items share a name, the user is asked which one is meant.
+* **Relative coordinates:** image positions (`x`, `y`, `span`) are fractions of the image size, so they work with any resolution and screen size. Schematic links address components and nets by name only.
+* **Targets:** BOM row (`view=list`), image area (`view=map`), net in Inspect or Nets (`view=inspect` / `nets`), component or net in Schema (`view=schema`).
+* **Formats:** Markdown, HTML (also copied as rich text) or plain URL, with an editable caption generated from what is linked.
+* **Privacy and safety:** everything after `#` stays in the browser. Links are read-only: they navigate and select, but never import, download, delete, change settings or contact an AI provider. They are ignored inside frames. Anyone who can read a link can see the device, board, component and net names it contains. If the device is not in the browser, the user is told to import the ZIP first.
+
+### Import links for a whole device
+
+Host an exported ZIP on a public server (like GitHub Pages) and append `?import={URL}` to the studio address:
 `https://pcb.etaras.com/studio.html?import=https://example.com/my-device.zip`
+
+The URL must use `https://` (plain `http://` only for `localhost`), and PCB ReTrace shows the host and asks for confirmation before downloading. When a device already exists, boards missing from the file are removed after you confirm.
 
 *(Note: The hosting server must support CORS by sending the `Access-Control-Allow-Origin: *` header).*
 

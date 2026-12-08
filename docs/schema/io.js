@@ -403,6 +403,7 @@ export function initPostMessageListener() {
 						if (el) el.style.display = 'none';
 				});
 				window.parent.postMessage({ type: 'SCHEMA_READY' }, location.origin);
+				window._pendingSelect = d.select || null;
 				if (_loadBoard) _loadBoard(d.boardId || null, d.deviceId || null);
 		} else if (d.type === 'SCHEMA_RESIZE') {
 				import('./app.js').then(({ triggerResize }) => triggerResize());

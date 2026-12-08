@@ -27,6 +27,7 @@ let skipNextFit = false;
 let returnToMap = false;
 let spyglass = null;
 let isMainViewActive = true; // Tracks if Spyglass is showing the actual source image
+let schemaSelect = null;   // consumed by the next SCHEMA_INIT
 
 // Phase 6 Extensions
 let cvManager = null;
@@ -120,8 +121,26 @@ class PcbDatabase {
 	async addSymbolType(st) { return this._tx('symbolTypes', 'readwrite', s => s.put(st)); }
 }
 
+// reusable device/board switch (what switchDevice/switchBom do, but by id)
+async function selectDeviceBoard(devId, boardId) {
+	resetStickyEditor();
+	const devChanged = devId !== currentDeviceId;
+	if (boardId) localStorage.setItem('pcb_board_id', boardId);   // loadDeviceBoms reads it
+	if (devChanged) {
+		currentDeviceId = devId;
+		localStorage.setItem('pcb_device_id', devId);
+		updateDeviceDropdown();
+		await loadDeviceBoms();
+	} else if (boardId && boardId !== currentBomId) {
+		document.getElementById('bom-select').value = boardId;
+		await switchBom();
+	}
+}
+
 // MAIN INIT
 async function init() {
+	const clip  = (s, n = 80) => { s = String(s); return s.length > n ? s.slice(0, n) + '…' : s; };
+
 	db = new PcbDatabase();
 	await db.init();
 
@@ -175,20 +194,21 @@ async function init() {
 	const importUrl = urlParams.get('import');
 
 	if (importUrl) {
-		// 1. Clean URL immediately so refresh doesn't trigger loop
-		const cleanLocation = window.location.protocol + "//" + window.location.host + window.location.pathname;
-		window.history.replaceState({ context: 'list' }, '', cleanLocation);
-
-		// 2. Trigger import (small delay to ensure DB/UI is ready)
-		setTimeout(() => processUrlImport(importUrl), 500);
+		history.replaceState({ context: 'list' }, '', location.pathname);
+		setTimeout(async () => {
+			let u; try { u = new URL(importUrl); } catch (_) { return; }
+			const local = /^(localhost|127\.0\.0\.1)$/.test(u.hostname);
+			if (u.protocol !== 'https:' && !local) return alert('Only https:// import links are accepted.');
+			if (await confirmAction(`Download and import a device from\n${u.host}\n\n(${clip(u.href, 200)})\n\nOnly continue if you trust this site.`, 'Download'))
+				processUrlImport(u.href);
+		}, 500);
 	}
 
 	setupDragDrop();
 	NavManager.init();
-	const startupTab = localStorage.getItem('pcb_startup_tab');
-	if (startupTab) {
-		localStorage.removeItem('pcb_startup_tab');
-		setTimeout(() => switchView(startupTab), 100);
+	if (!(await DeepLink.handleLocation())) {
+		const startupTab = localStorage.getItem('pcb_startup_tab');
+		if (startupTab) { localStorage.removeItem('pcb_startup_tab'); setTimeout(() => switchView(startupTab), 100); }
 	}
 
 	// Reference data (SMD marking codes, KiCad footprints): imported once, in the background, like the KiCad symbols in Schema.
@@ -925,7 +945,7 @@ async function processZIP(file) {
 			}
 			const vMsg = manifest.version ? ` (v${manifest.version})` : '';
 			const sMsg = manifest.source  ? `\nSource: ${manifest.source}` : '';
-			if (confirm(`Device "${manifest.device.name}"${vMsg} already exists.${sMsg}\n\nThis will merge boards and overwrite existing components.`))
+			if (confirm(`Device "${manifest.device.name}"${vMsg} already exists.${sMsg}\n\nThis will merge/delete boards and overwrite existing components.`))
 				await restoreDevice(manifest, imageMap);
 			return;
 		}
@@ -960,6 +980,7 @@ async function processZIP(file) {
 
 async function restoreDevice(manifest, imageMap) {
 	assertSafeIds(manifest);
+	assertSafeNames(manifest);
 	const devId = manifest.device.id;
 	const existingDev = deviceList.find(d => d.id === devId);
 	if (!existingDev) {
@@ -1163,6 +1184,7 @@ async function restoreDevice(manifest, imageMap) {
 
 async function processImportData(data, imageMap) {
 	assertSafeIds(data);
+	assertSafeNames(data);
 	const idMap = new Map();
 	if (data.schemaDependencies) {
 		await importSchemaDependencies(data.schemaDependencies, idMap);
@@ -1513,8 +1535,10 @@ function switchView(v) {
 			boardId: currentBomId,
 			deviceId: currentDeviceId,
 			width: mc ? mc.clientWidth : window.innerWidth,
-			height: mc ? mc.clientHeight : window.innerHeight
+			height: mc ? mc.clientHeight : window.innerHeight,
+			select: schemaSelect
 		};
+		schemaSelect = null;
 		if (!frame._schemaReady) {
 			// First visit — load the page, send message after load
 			// console.log('[studio] setting frame.src, _schemaReady:', frame._schemaReady,
@@ -3212,7 +3236,7 @@ async function validateNetName(raw, netId) {
 		return {
 			sanitized: v,
 			isValid: true, // Warn but still allow — user may be intentionally reassigning
-			feedbackHtml: `<div style="color:#d97706; font-weight:bold; margin-bottom:4px;">⚠️ Node already used in net(s): ${collisions.join(', ')}</div>`,
+			feedbackHtml: `<div style="color:#d97706; font-weight:bold; margin-bottom:4px;">⚠️ Node already used in net(s): ${collisions.map(escHtml).join(', ')}</div>`,
 		};
 	}
 

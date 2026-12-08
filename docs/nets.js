@@ -251,6 +251,7 @@ class NetManager {
 
 				<td style="text-align:right; vertical-align:top; height:auto;">
 					<button class="danger sm-btn" onclick="netManager.delete('${escHtml(safeId(net.id))}')" title="Delete Net">🗑️</button>
+					<button class="secondary sm-btn" onclick="netManager.copyLink('${escHtml(safeId(net.id))}')" title="Copy link">🔗</button>
 				</td>
 			`;
 			tbody.appendChild(tr);
@@ -260,6 +261,12 @@ class NetManager {
 		if (renderedCount === 0 && this.showOnlyProblematic) {
 			tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:2rem; color:#10b981;">No issues found! 🎉</td></tr>';
 		}
+	}
+
+	// in the row: 
+	async copyLink(id) {
+		const net = await this.db._tx('nets', 'readonly', s => s.get(id));
+		if (net) DeepLink.openDialog({ net: net.name, view: 'inspect' });
 	}
 
 	// Edit Net in Inspector

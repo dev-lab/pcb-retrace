@@ -39,6 +39,7 @@
 	<script src="identify-ui.js"></script>
 	<script src="kicad-filter.js"></script>
 	<script src="settings-store.js"></script>
+	<script src="deeplink.js"></script>
 	<script src="resolve-core.js"></script>
 	<script src="resolve-ui.js"></script>
 	<script src="cv-core.js"></script>
@@ -876,6 +877,7 @@
 							<input type="text" id="inp-value" placeholder="10k">
 							<div id="new-part-tool-container"></div>
 							<button id="btn-identify" type="button" class="tool-btn" style="margin-right:4px;" title="Identify (uses the photos of this component)" onclick="identifyCurrentPart()">✨</button>
+							<button type="button" class="tool-btn" style="margin-right:4px;" title="Copy link" onclick="DeepLink.fromBomForm()">🔗</button>
 						</div>
 					</div>
 					<div class="form-row">
@@ -920,6 +922,7 @@
 			<button class="icon-btn secondary" onclick="ImageImporter.openCamera()" title="Camera">📷</button>
 			<button class="icon-btn secondary" onclick="openImageSettings()" title="Image Settings">✎</button>
 			<div style="width:1px; height:20px; background:#cbd5e1; margin:0 0.5rem;"></div>
+			<button class="icon-btn secondary" onclick="DeepLink.fromMap()" title="Copy link to this view">🔗</button>
 			<button class="secondary sm-btn" onclick="fitMap()">Fit</button>
 		</div>
 		<div class="map-viewport" id="map-viewport">

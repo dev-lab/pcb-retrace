@@ -33,6 +33,17 @@ window.assertSafeIds = function assertSafeIds(o) {
 		if (v && typeof v === 'object') assertSafeIds(v);
 	}
 };
+window.assertSafeNames = function assertSafeNames(data) {
+	const SAFE_TOKEN = /^[^<>"'`&\s]{1,64}$/;
+	const boards = data.boards || [data];
+	for (const b of boards) {
+		for (const c of b.components || []) if (!SAFE_TOKEN.test(c.label || '')) throw new Error(`Unsafe component reference: ${clip(c.label, 30)}`);
+		for (const n of b.nets || []) {
+			if (!SAFE_TOKEN.test(n.name || '')) throw new Error(`Unsafe net name: ${clip(n.name, 30)}`);
+			for (const nd of n.nodes || []) if (!SAFE_TOKEN.test(nd.label || '')) throw new Error(`Unsafe node name: ${clip(nd.label, 30)}`);
+		}
+	}
+};
 
 window.PcbDbCore = {
 	DB_NAME: 'PcbReTrace',
