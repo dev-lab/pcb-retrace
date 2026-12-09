@@ -133,6 +133,7 @@ async function selectDeviceBoard(devId, boardId) {
 		currentDeviceId = devId;
 		localStorage.setItem('pcb_device_id', devId);
 		updateDeviceDropdown();
+		currentImgId = null;
 		await loadDeviceBoms();
 	} else if (boardId && boardId !== currentBomId) {
 		document.getElementById('bom-select').value = boardId;
@@ -252,6 +253,7 @@ async function switchDevice() {
 	resetStickyEditor();
 	currentDeviceId = document.getElementById('device-select').value;
 	localStorage.setItem('pcb_device_id', currentDeviceId);
+	currentImgId = null;
 	await loadDeviceBoms();
 }
 
@@ -371,8 +373,12 @@ async function loadProjectData() {
 		if (!currentImgId || !bomImages.find(i => i.id === currentImgId)) currentImgId = bomImages[0].id;
 		imgSel.value = currentImgId;
 
-		// Only load the image if we are actually on the map tab
-		if (document.getElementById('view-map').classList.contains('active')) showImage(currentImgId);
+		if (document.getElementById('view-map').classList.contains('active')) {
+			showImage(currentImgId);
+		} else {
+			const shown = document.getElementById('map-content').querySelector('.pcb-image');
+			if (shown && shown.dataset.id !== currentImgId) clearMap();
+		}
 	} else {
 		currentImgId = null;
 		imgSel.innerHTML = '<option disabled selected>No Images</option>';
@@ -1549,8 +1555,12 @@ function switchView(v) {
 	// View Specific Initialization
 	if (v === 'map') {
 		if (currentImgId) {
-			if (!document.getElementById('map-content').querySelector('.pcb-image')) showImage(currentImgId);
-			else { setTimeout(() => { if (mapState.scale === 1 && mapState.x === 0 && mapState.y === 0) fitMap(); renderPins(); }, 50); }
+			const shown = document.getElementById('map-content').querySelector('.pcb-image');
+			if (!shown || shown.dataset.id !== currentImgId) showImage(currentImgId);
+			else setTimeout(() => {
+				if (pendingMapView || (mapState.scale === 1 && mapState.x === 0 && mapState.y === 0)) fitMap();
+				renderPins();
+			}, 50);
 		}
 	}
 	else if (v === 'nets') {
@@ -1858,6 +1868,9 @@ function fitMap() {
 		updateTransform();
 		return;
 	}
+	const scale = Math.min(vw / img.naturalWidth, vh / img.naturalHeight);
+	mapState = { scale: scale, x: (vw - img.naturalWidth * scale) / 2, y: (vh - img.naturalHeight * scale) / 2, isDragging: false };
+	updateTransform();
 }
 function switchImage() {
 	pendingMapView = null;
