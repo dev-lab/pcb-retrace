@@ -9,9 +9,9 @@
  * Requires vault.js and settings-ui.js.
  *
  * Reusable from other features (AI profiles, sync targets, ZIP export...):
- *   VaultUI.createVaultDialog()                      -> vault | null
- *   VaultUI.addCredentialDialog({vaultId?, kind?, label?, ref?}) -> secret meta | null
- *   VaultUI.registerConsumerResolver(type, async id => friendlyName)
+ *	VaultUI.createVaultDialog() -> vault | null
+ *	VaultUI.addCredentialDialog({vaultId?, kind?, label?, ref?}) -> secret meta | null
+ *	VaultUI.registerConsumerResolver(type, async id => friendlyName)
  */
 (function () {
 	'use strict';

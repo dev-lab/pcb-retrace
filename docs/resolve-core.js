@@ -9,16 +9,16 @@
  * Requires kicad-filter.js and settings-store.js.
  *
  * Order for each unresolved component:
- *   1. selector in its description, e.g. "... [name:PMBT3904 pins:3]", if it matches exactly ONE symbol
- *   2. the global rules below (first enabled matching rule whose symbol exists and fits wins)
- *   3. Value equal to a symbol name (case-insensitive), e.g. LM358, if that is unique
+ *	1. selector in its description, e.g. "... [name:PMBT3904 pins:3]", if it matches exactly ONE symbol
+ *	2. the global rules below (first enabled matching rule whose symbol exists and fits wins)
+ *	3. Value equal to a symbol name (case-insensitive), e.g. LM358, if that is unique
  * A symbol "fits" when it has more pins than the highest connected pin index.
  *
  * Rules are global settings (all devices/boards):
- *   { id, name, enabled, ref: "C" or "D, LED", descAny: ["electrolytic", ...], valueRegex: "", library, symbol }
- *   ref        reference-designator letters, compared exactly (C matches C12, not CN1)
- *   descAny    optional: description text must contain one of these words
- *   valueRegex optional: Value must match (case-insensitive)
+ *	{ id, name, enabled, ref: "C" or "D, LED", descAny: ["electrolytic", ...], valueRegex: "", library, symbol }
+ *	ref		reference-designator letters, compared exactly (C matches C12, not CN1)
+ *	descAny	optional: description text must contain one of these words
+ *	valueRegex	optional: Value must match (case-insensitive)
  */
 (function () {
 	'use strict';
@@ -56,7 +56,7 @@
 		};
 		return out.ref && out.library && out.symbol ? Object.assign(out, { name: out.name || `${out.ref} → ${out.library}:${out.symbol}` }) : null;
 	}
-	function validateRule(r) {   // -> error string | null
+	function validateRule(r) { // -> error string | null
 		if (!refList(r).length) return 'Reference prefix is required (for example C or D, LED)';
 		if (!refList(r).every(p => /^[A-Z]+$/.test(p))) return 'Reference prefixes are letters only';
 		if (!r.library || !r.symbol) return 'Choose a KiCad symbol';

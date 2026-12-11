@@ -5,12 +5,12 @@
  */
 
 // ── UI helpers ────────────────────────────────────────────────
-import { db, uuid } from './db.js';
-import { S, getNetColor }			  from './state.js';
-import { compColor, compLabel, createComp }  from './components.js';
-import { render }					  from './draw.js';
-import { pushHistory, undo, discardLastHistory } from './history.js';
-import { fitView, routeWires }		from './layout.js';
+import { db, uuid }					from './db.js';
+import { S, getNetColor }				from './state.js';
+import { compColor, compLabel, createComp }		from './components.js';
+import { render }					from './draw.js';
+import { pushHistory, undo, discardLastHistory }	from './history.js';
+import { fitView, routeWires }				from './layout.js';
 import { importSelectedFromZip, importSymbolsFromText } from './kicad.js';
 
 let _selTrack = false, _lastSel = null;
@@ -36,7 +36,7 @@ export function toast(msg, type = '') {
 // ── Deep links (Studio's DeepLink module lives in the parent window) ──
 export function copySchemaLink(target) {
 	let dl = null;
-	try { dl = window.parent !== window ? window.parent.DeepLink : null; } catch (_) {}   // cross-origin parent throws
+	try { dl = window.parent !== window ? window.parent.DeepLink : null; } catch (_) {} // cross-origin parent throws
 	if (!dl) { toast('Links are available when Schema is opened inside Studio', 'warn'); return; }
 	dl.openDialog(Object.assign({ view: 'schema' }, target));
 }
@@ -741,7 +741,7 @@ export async function showReplaceSymbolModal(comp) {
 	modal.classList.add('active');
 
 	const defaultPins = comp.pins.length;
-	const scopeCache = new Map();   // pinCount -> Promise<symbols with parsed data>
+	const scopeCache = new Map(); // pinCount -> Promise<symbols with parsed data>
 	const getScope = n => {
 		if (!scopeCache.has(n)) {
 			// Only symbols with the required pin count are fetched (indexed) and JSON-parsed.
@@ -755,7 +755,7 @@ export async function showReplaceSymbolModal(comp) {
 		const seq = ++renderSeq;
 		const f = KF.parse(filterText);
 		const syms = await getScope(f.pins || defaultPins);
-		if (seq !== renderSeq) return;   // a newer keystroke superseded this render
+		if (seq !== renderSeq) return; // a newer keystroke superseded this render
 		listEl.innerHTML = '';
 
 		const filtered = syms.filter(s => KF.test(s, f));
@@ -861,7 +861,7 @@ export async function assignKiCadSymbol(comp, kicadSym) {
 	}
 
 	const oldCount = comp.pins.length;
-	const oldAxis = oldCount === 2 && symPins.length === 2 ? pinAxis(comp) : null;   // measured with the OLD symbol
+	const oldAxis = oldCount === 2 && symPins.length === 2 ? pinAxis(comp) : null; // measured with the OLD symbol
 
 	// The symbol can have more pins than were traced so far (e.g. "pins:3" with two pins connected),
 	// or fewer than the component carries (unconnected trailing pins): resize to match the symbol.
@@ -886,7 +886,7 @@ export async function assignKiCadSymbol(comp, kicadSym) {
 }
 
 async function applyKiCadSymbolReplacement(comp, kicadSym) {
-	pushHistory(true);   // symbol changes are undoable
+	pushHistory(true); // symbol changes are undoable
 	const r = await assignKiCadSymbol(comp, kicadSym);
 	if (!r.ok) { discardLastHistory(); toast(r.message, 'err'); return; }
 

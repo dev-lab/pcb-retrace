@@ -135,7 +135,7 @@ export async function loadBoard(boardId, deviceId) {
 				S.selectedComp = c.id; S.selectedNet = null;
 				if (!sel.restore) { S.zoom = Math.max(S.zoom, 0.8); S.viewX = -c.x * S.zoom; S.viewY = -c.y * S.zoom; }
 				showProperties(c);
-				if (sel.restore) document.getElementById('right-panel')?.classList.remove('open');   // don't pop the panel open on mobile
+				if (sel.restore) document.getElementById('right-panel')?.classList.remove('open'); // don't pop the panel open on mobile
 			} else if (n) {
 				S.selectedNet = n.name;
 				S.selectedComp = null;

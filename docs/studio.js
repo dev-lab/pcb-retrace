@@ -25,11 +25,12 @@ const PIN_HELP_HTML = `
 let db = null, deviceList = [], currentDeviceId = null, bomList = [], currentBomId = null, bomData = [], bomImages = [], currentImgId = null, sortMode = 'none', editingIndex = -1, mapState = { scale: 1, x: 0, y: 0, isDragging: false, startX: 0, startY: 0 };
 let skipNextFit = false;
 let returnToMap = false;
-let restoredFor = null;      // board whose saved view state was already applied
-let pendingMapView = null;   // saved Images-tab view, consumed by the next fitMap()
+let restoredFor = null;		// board whose saved view state was already applied
+let pendingMapView = null;	// saved Images-tab view, consumed by the next fitMap()
 let spyglass = null;
 let isMainViewActive = true; // Tracks if Spyglass is showing the actual source image
-let schemaSelect = null;   // consumed by the next SCHEMA_INIT
+let schemaSelect = null;	// consumed by the next SCHEMA_INIT
+let fillSeq = 0;		// prevent stale-bitmap race when clicking through BOM components quickly
 
 // Phase 6 Extensions
 let cvManager = null;
@@ -128,7 +129,7 @@ async function selectDeviceBoard(devId, boardId) {
 	resetStickyEditor();
 	if (boardId) ViewState.setDeviceBoard(devId, boardId);
 	const devChanged = devId !== currentDeviceId;
-	if (boardId) localStorage.setItem('pcb_board_id', boardId);   // loadDeviceBoms reads it
+	if (boardId) localStorage.setItem('pcb_board_id', boardId); // loadDeviceBoms reads it
 	if (devChanged) {
 		currentDeviceId = devId;
 		localStorage.setItem('pcb_device_id', devId);
@@ -143,7 +144,7 @@ async function selectDeviceBoard(devId, boardId) {
 
 // MAIN INIT
 async function init() {
-	const clip  = (s, n = 80) => { s = String(s); return s.length > n ? s.slice(0, n) + '…' : s; };
+	const clip = (s, n = 80) => { s = String(s); return s.length > n ? s.slice(0, n) + '…' : s; };
 
 	db = new PcbDatabase();
 	await db.init();
@@ -177,10 +178,8 @@ async function init() {
 	currentDeviceId = localStorage.getItem('pcb_device_id') || deviceList[0].id;
 	if (!deviceList.find(d => d.id === currentDeviceId)) currentDeviceId = deviceList[0].id;
 
-	updateDeviceDropdown();
-	await loadDeviceBoms();
 
-	document.getElementById('add-form').addEventListener('keydown', function (e) { if (e.key === 'Enter') addPart(); });
+	// must exist before the first loadProjectData(), which restores the saved BOM selection
 	if (typeof PcbSpyglass !== 'undefined') {
 		spyglass = new PcbSpyglass('preview-canvas', 'zoom-level', (newX, newY) => {
 			// When user drags the spyglass, update the hidden inputs (only for the Main View)
@@ -192,6 +191,11 @@ async function init() {
 			// we could enable it, but usually updating inputs + clicking "Add/Update" is safer.
 		});
 	}
+
+	updateDeviceDropdown();
+	await loadDeviceBoms();
+
+	document.getElementById('add-form').addEventListener('keydown', function (e) { if (e.key === 'Enter') addPart(); });
 
 	// Check for ?import={url} parameter
 	const urlParams = new URLSearchParams(window.location.search);
@@ -353,7 +357,7 @@ async function loadProjectData() {
 	}
 
 	const vs = await ViewState.load(currentBomId);
-	const fresh = restoredFor !== currentBomId;     // false when only reloading after Save/import
+	const fresh = restoredFor !== currentBomId; // false when only reloading after Save/import
 	restoredFor = currentBomId;
 	if (fresh) {
 		const m = vs.map;
@@ -2249,6 +2253,7 @@ async function editCompFromMap(id, e) {
 	}, 50); // Small delay to ensure view transition allows scrolling
 }
 async function fillFormFromData(c) {
+	const mySeq = ++fillSeq;
 	ViewState.patch(currentBomId, 'bom', { compId: c.id || null });
 	// Reset state: Default view is always Main
 	isMainViewActive = true;
@@ -2277,6 +2282,7 @@ async function fillFormFromData(c) {
 		}
 		if (imgRecOrSource && imgRecOrSource.blob) {
 			createImageBitmap(imgRecOrSource.blob).then(bmp => {
+				if (mySeq !== fillSeq) { bmp.close(); return; }
 				spyglass.setTarget(bmp, x, y, true);
 			});
 		}

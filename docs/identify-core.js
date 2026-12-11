@@ -6,10 +6,10 @@
 
 /*
  * identify-core.js - Logic for "Identify component with AI" (no UI, no network).
- *   - which images show the component and where (via stitch homographies)
- *   - crop windows (physical size kept consistent across images of different resolution)
- *   - prompt + JSON schema, result normalisation
- *   - deterministic KiCad selector + description composition
+ * - which images show the component and where (via stitch homographies)
+ * - crop windows (physical size kept consistent across images of different resolution)
+ * - prompt + JSON schema, result normalisation
+ * - deterministic KiCad selector + description composition
  *
  * Homography convention (as in studio.js): H maps SOURCE-image pixels -> TARGET-image pixels.
  * The model never writes the KiCad filter (it would invent symbol names): it returns structured
@@ -20,7 +20,7 @@
 	'use strict';
 
 	const PROMPT_VERSION = 'component-id/6';
-	const DEFAULT_FRAC = 0.06;          // default crop side = 6% of the source image's longer side
+	const DEFAULT_FRAC = 0.06; // default crop side = 6% of the source image's longer side
 	const IDENT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 	const TYPES = ['resistor', 'capacitor', 'inductor', 'diode', 'zener', 'led', 'transistor', 'mosfet', 'ic', 'connector',
 		'crystal', 'fuse', 'switch', 'potentiometer', 'ferrite_bead', 'varistor', 'transformer', 'relay', 'other'];
@@ -106,7 +106,7 @@
 			const pt = project(p.H, x, y);
 			const d = dims[p.id];
 			if (!pt || !isFinite(pt.x) || !isFinite(pt.y)) continue;
-			if (d && (pt.x < 0 || pt.y < 0 || pt.x > d.w || pt.y > d.h)) continue;   // component not visible in that image
+			if (d && (pt.x < 0 || pt.y < 0 || pt.x > d.w || pt.y > d.h)) continue; // component not visible in that image
 			const scale = localScale(p.H, x, y);
 			if (!scale) continue;
 			cards.push(mk(p.id, p.H, pt, scale, false, isMirrored(p.H)));
@@ -172,7 +172,7 @@
 	const cleanRef = s => String(s || '').replace(/[^A-Za-z0-9_.\-]/g, '').slice(0, 24);
 	const cleanHint = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300);
 
-	// crops: [{ name, blob }]  -> provider-neutral parts for AI.run
+	// crops: [{ name, blob }] -> provider-neutral parts for AI.run
 	function buildParts({ ref, hint, crops, dbHints }) {
 		const r = cleanRef(ref), hnt = cleanHint(hint);
 		const intro = `Reference designator: ${r || 'unknown'}.` + (hnt ? ` User hint: ${hnt}` : '') +
@@ -208,14 +208,14 @@
 		let s = typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\s+/g, ' ').trim() : '';
 		const r = cleanRef(ref).toUpperCase();
 		if (r) s = s.split(' ').filter(w => w.replace(/[^A-Za-z0-9]/g, '').toUpperCase() !== r).join(' ').trim();
-		if (/\b[a-z]{4,}\b/.test(s) || s.length > 40 || s.split(' ').length > 6) return '';   // lowercase words = a sentence, not a code
+		if (/\b[a-z]{4,}\b/.test(s) || s.length > 40 || s.split(' ').length > 6) return ''; // lowercase words = a sentence, not a code
 		return s;
 	}
 
 	function normalizeResult(raw, ref) {
 		const o = raw && typeof raw === 'object' ? raw : {};
 		const str = (v, max) => {
-			if (Array.isArray(v)) v = v.filter(x => typeof x === 'string' || typeof x === 'number').join(' ');   // weaker models return lists
+			if (Array.isArray(v)) v = v.filter(x => typeof x === 'string' || typeof x === 'number').join(' '); // weaker models return lists
 			return (typeof v === 'string' || typeof v === 'number') ? String(v).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '';
 		};
 		let type = str(o.type, 30).toLowerCase().replace(/[\s-]+/g, '_');
@@ -279,7 +279,7 @@
 	}
 	function baseFilter(r) {
 		const pn = tok(r.partNumber);
-		const ident = pn || tok(r.value);   // identified: a part name will be in the BOM Value
+		const ident = pn || tok(r.value); // identified: a part name will be in the BOM Value
 		const fp = r.package ? ' fp:' + tok(r.package) : '';   // package (matched against the symbols' footprint filters)
 		switch (r.type) {
 			case 'resistor': return 'lib:device ref:R';

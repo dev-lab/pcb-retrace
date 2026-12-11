@@ -164,20 +164,20 @@ window.PcbDbCore = {
 		}
 
 		// ── Credential vault (generic; used by AI, sync, ZIP passphrases...) ──
-		// vaults:     id, mode('passphrase'|'device'), kdf, kdfIterations, salt,
-		//             verifier, verifierIv, deviceKey(CryptoKey), autoLockMinutes,
-		//             keyVersion, created, lastModified
+		// vaults:	id, mode('passphrase'|'device'), kdf, kdfIterations, salt,
+		//		verifier, verifierIv, deviceKey(CryptoKey), autoLockMinutes,
+		//		keyVersion, created, lastModified
 		if (!d.objectStoreNames.contains('vaults')) {
 			d.createObjectStore('vaults', {keyPath: 'id'});
 		}
-		// secrets:    id, vaultId, label, kind, username, ciphertext, iv,
-		//             keyVersion, created, lastModified, lastUsed
+		// secrets:	id, vaultId, label, kind, username, ciphertext, iv,
+		//		keyVersion, created, lastModified, lastUsed
 		if (!d.objectStoreNames.contains('secrets')) {
 			const s = d.createObjectStore('secrets', {keyPath: 'id'});
 			s.createIndex('vaultId', 'vaultId', {unique: false});
 		}
-		// secretRefs: id, secretId, consumerType, consumerId, role, created
-		//             one secret per (consumerType, consumerId, role)
+		// secretRefs:	id, secretId, consumerType, consumerId, role, created
+		//		one secret per (consumerType, consumerId, role)
 		if (!d.objectStoreNames.contains('secretRefs')) {
 			const r = d.createObjectStore('secretRefs', {keyPath: 'id'});
 			r.createIndex('secretId', 'secretId', {unique: false});
@@ -232,8 +232,8 @@ window.PcbDbCore = {
 		// ══════════════ v6 ══════════════════════════════════════════════
 		// Reference data: component packages (footprints) imported from the KiCad footprint libraries by package-db.js.
 		// Linked to partMarkings by package name (aliases). Never exported with devices/boards.
-		// rows: {id "Lib:Name", name, library, label, aliases[], description, tags, kind, padCount, widthMm, heightMm,
-		//        pitchMm, svg2d (2D picture), model3dRef (3D model name), model3d (reserved)}
+		// rows: {	id "Lib:Name", name, library, label, aliases[], description, tags, kind, padCount, widthMm, heightMm,
+		//		pitchMm, svg2d (2D picture), model3dRef (3D model name), model3d (reserved)}
 		if (!d.objectStoreNames.contains('packages')) {
 			const p = d.createObjectStore('packages', {keyPath: 'id'});
 			p.createIndex('alias', 'aliases', {unique: false, multiEntry: true});

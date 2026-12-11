@@ -7,13 +7,13 @@
 /*
  * kicad-filter.js - Shared KiCad symbol filter language (Studio + Schema).
  *
- *   name:dio  lib:device  ref:D  desc:zener   substring, case-insensitive; repeat a key to AND
- *   fp:SOT-23                                 package family (matches footprint filters; symbols without footprint info pass)
- *   pins:3                                    exact pin count
- *   anything else                             free text, matched against name/library/description/keywords/footprint filters
+ *	name:dio  lib:device  ref:D	 desc:zener	substring, case-insensitive; repeat a key to AND
+ *	fp:SOT-23					package family (matches footprint filters; symbols without footprint info pass)
+ *	pins:3						exact pin count
+ *	anything else					free text, matched against name/library/description/keywords/footprint filters
  *
  * A component's BOM description may carry a selector in a trailing bracketed segment:
- *   "SOT-23 NPN General Purpose Transistor [name:PMBT3904 pins:3]"
+ *	 "SOT-23 NPN General Purpose Transistor [name:PMBT3904 pins:3]"
  * which the symbol picker uses as its default search.
  */
 (function () {
@@ -25,7 +25,7 @@
 			const m = term.match(/^(name|lib|ref|desc|fp|pins):(.*)$/);
 			if (!m) { f.text.push(term); continue; }
 			const key = m[1], v = m[2];
-			if (key === 'pins') { if (/^\d+$/.test(v)) f.pins = parseInt(v, 10); }   // empty / invalid while typing: ignored
+			if (key === 'pins') { if (/^\d+$/.test(v)) f.pins = parseInt(v, 10); } // empty / invalid while typing: ignored
 			else if (v) f[key].push(v);
 		}
 		return f;

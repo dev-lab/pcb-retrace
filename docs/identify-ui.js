@@ -6,7 +6,7 @@
 
 /*
  * identify-ui.js - "Identify with AI" modal for the BOM editor.
- *   IdentifyUI.open({ ref, value, desc, imgId, x, y, boardId, componentId, onApply({value?, desc?}) })
+ *	IdentifyUI.open({ ref, value, desc, imgId, x, y, boardId, componentId, onApply({value?, desc?}) })
  *
  * Stages: 1 crops (select / zoom / pan) -> 2 review (exactly what is sent, and where) -> 3 sending -> 4 result (editable).
  * Nothing is sent before the user presses "Send"; nothing is written to the BOM before "Apply",
@@ -151,13 +151,13 @@
 			case 'review': case 'search': return stageCrops;
 			case 'result': return me.fromDb ? stageSearch : stageReview;
 			case 'error': return stageReview;
-			case 'sending': return () => { if (me.abort) me.abort.abort(); };   // send() returns to the review step on cancel
-			default: return null;   // 'crops', 'load'
+			case 'sending': return () => { if (me.abort) me.abort.abort(); }; // send() returns to the review step on cancel
+			default: return null; // 'crops', 'load'
 		}
 	}
 	function onEsc(e) {
 		if (e.key !== 'Escape' || !st || !overlay) return;
-		if (document.querySelector('.sui-dlg-overlay') || SUI.isOpen()) return;   // a dialog on top handles its own Esc
+		if (document.querySelector('.sui-dlg-overlay') || SUI.isOpen()) return; // a dialog on top handles its own Esc
 		// An enlarged photo is closed first; only the next Esc goes back a step.
 		const zoomed = overlay.querySelectorAll('.idf-photos figure.big');
 		if (zoomed.length) {
@@ -649,7 +649,7 @@
 		const current = (me.opts.desc || '').trim();
 
 		function syncFilter() { if (!me.filterTouched) { ed.filter = filterFor(ed, r); $('idf-filter').value = ed.filter; } }
-		function recompute() {   // the type changed
+		function recompute() { // the type changed
 			if (!me.valueTouched) { ed.value = C.suggestedValue({ type: ed.type, partNumber: r.partNumber, value: r.value }); $('idf-value').value = ed.value; }
 			syncFilter(); update(); refreshChips();
 		}
@@ -683,7 +683,7 @@
 			}
 			syncFilter(); update(); refreshChips();
 		}
-		function restoreAi() {   // undo an automatic database fill-in
+		function restoreAi() { // undo an automatic database fill-in
 			Object.assign(ed, { type: r.type, value: C.suggestedValue(r), package: r.package, markings: r.markings,
 				description: C.cleanDescription(r.description, me.opts.ref) });
 			typeSel.value = ed.type;
@@ -741,7 +741,7 @@
 				} catch (e) { console.warn('[identify] marking lookup failed', e); me.dbHits = []; me.dbStatus = 'error'; }
 			}
 			if (seq !== dbSeq || !live(me) || me.stage !== 'result') return;
-			if (me.dbStatus === 'ok' && !me.autoDone && !me.valueTouched) {   // the database is more reliable than the model
+			if (me.dbStatus === 'ok' && !me.autoDone && !me.valueTouched) { // the database is more reliable than the model
 				me.autoDone = true;
 				const t = clearMatch(me.dbHits);
 				if (t) { pick(t.partNumber, hitExtra(t)); me.autoNote = `Filled in from the marking database: ${t.partNumber} (marking and package agree).`; }

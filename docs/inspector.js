@@ -20,7 +20,7 @@ class Inspector {
 		this.masterId = null;
 		this.netNodeCache = {}; // Cache for calculated node positions
 		this.bomCache = {}; // Cache for projected BOM coordinates
-		this.layersChosen = false;   // user has explicitly picked layers (an empty selection is valid then)
+		this.layersChosen = false; // user has explicitly picked layers (an empty selection is valid then)
 
 		// Cache for image dimensions to avoid async bitmap creation on every render
 		this.resolutionCache = {};
@@ -159,7 +159,7 @@ class Inspector {
 		ViewState.patch(currentBomId, 'inspect', { visible: [...this.visibleIds], known: bomImages.map(i => i.id) });
 	}
 
-	saveViews() {   // per-image zoom/pan, stored as image-centre + scale (independent of grid layout)
+	saveViews() { // per-image zoom/pan, stored as image-centre + scale (independent of grid layout)
 		if (typeof currentBomId === 'undefined' || !currentBomId) return;
 		const views = {};
 		for (const [id, v] of Object.entries(this.viewers)) {

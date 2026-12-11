@@ -12,10 +12,10 @@
  * blob sizes, typed-array lengths and string lengths. Indexes and the browser's own compression are not
  * included: treat the numbers as "roughly". Big uniform stores (markings ...) are sampled.
  *
- *   await StorageUsage.measure(['partMarkings']) -> { bytes, rows, approx }
- *   await StorageUsage.store('images', { groupBy: v => v.boardId }) -> { bytes, rows, approx, by }
- *   StorageUsage.invalidate('packages')      call after a store was changed (no args = everything)
- *   StorageUsage.fmt(bytes)                  "12.3 MB"
+ *	await StorageUsage.measure(['partMarkings']) -> { bytes, rows, approx }
+ *	await StorageUsage.store('images', { groupBy: v => v.boardId }) -> { bytes, rows, approx, by }
+ *	StorageUsage.invalidate('packages')	call after a store was changed (no args = everything)
+ *	StorageUsage.fmt(bytes)		"12.3 MB"
  */
 (function () {
 	'use strict';

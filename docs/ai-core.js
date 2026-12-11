@@ -7,21 +7,21 @@
 /*
  * ai-core.js - Provider adapters + task client. Requires ai-db.js and vault.js.
  *
- *   await AI.run({ taskId, system, parts, jsonSchema?, profileId?, signal?, onWait?,
- *                  promptVersion?, boardId?, componentId? })
- *     -> { text, json, usage:{inputTokens,outputTokens}, profileId, providerId, model, attempts }
- *   parts: [{type:'text', text}, {type:'image', blob|data(base64), mime}]
- *   await AI.testProfile(profileId) -> { ok, latencyMs, text } | { ok:false, error }
+ *	await AI.run({	taskId, system, parts, jsonSchema?, profileId?, signal?, onWait?,
+ *			promptVersion?, boardId?, componentId? })
+ *	-> { text, json, usage:{inputTokens,outputTokens}, profileId, providerId, model, attempts }
+ * parts: [{type:'text', text}, {type:'image', blob|data(base64), mime}]
+ * await AI.testProfile(profileId) -> { ok, latencyMs, text } | { ok:false, error }
  *
  * Errors are AIError with .kind:
- *   rate_limit      per-minute style limit; .retryAfterMs / .resetAt when known
- *   quota_exhausted daily / credit limit; retrying soon will not help
- *   auth            bad/missing key, vault locked
- *   network         unreachable, CORS, mixed content
- *   timeout, server (5xx / overloaded), bad_request (incl. model not found, blocked content),
- *   parse           model answered, but not with valid JSON
- *   no_profile      nothing configured/usable for the task
- *   cancelled       user cancelled (abort signal or unlock prompt) - never retried / never falls back
+ *	rate_limit		per-minute style limit; .retryAfterMs / .resetAt when known
+ *	quota_exhausted daily / credit limit; retrying soon will not help
+ *	auth		bad/missing key, vault locked
+ *	network		unreachable, CORS, mixed content
+ *	timeout, server (5xx / overloaded), bad_request (incl. model not found, blocked content),
+ *	parse		model answered, but not with valid JSON
+ *	no_profile	nothing configured/usable for the task
+ *	cancelled	user cancelled (abort signal or unlock prompt) - never retried / never falls back
  *
  * Flow: profiles for the task are tried in routing order. Per profile, rate_limit and
  * server errors are retried in memory with backoff (short waits only); anything else
@@ -37,21 +37,21 @@
 	}
 
 	const config = {
-		maxWaitMs: 60000,       // longest in-memory wait before giving up on a profile
+		maxWaitMs: 60000, // longest in-memory wait before giving up on a profile
 		maxRateRetries: 2,
 		maxServerRetries: 1,
 		openwebui: {
-			pollMs: 2000, pollMaxMs: 5000,        // poll interval grows from pollMs to pollMaxMs
-			callTimeoutMs: 60000,                  // each individual HTTP call (create, submit, poll)
+			pollMs: 2000, pollMaxMs: 5000, // poll interval grows from pollMs to pollMaxMs
+			callTimeoutMs: 60000, // each individual HTTP call (create, submit, poll)
 			stopTimeoutMs: 10000, cleanupMaxMs: 8000,
-			maxPollFailures: 5,                    // consecutive failed polls tolerated (the job lives on the server)
+			maxPollFailures: 5, // consecutive failed polls tolerated (the job lives on the server)
 			debug: false,
 			extra: {
-				tools: [],   // without this Open WebUI adds tools, and Ollama rejects models that do not support them
+				tools: [], // without this Open WebUI adds tools, and Ollama rejects models that do not support them
 				features: { web_search: false, code_interpreter: false, image_generation: false, memory: false },
 				background_tasks: { title_generation: false, tags_generation: false, follow_up_generation: false },
 			},
-			omit: [],                                                                                                    // keys removed from the submit payload (for experiments)
+			omit: [], // keys removed from the submit payload (for experiments)
 		},
 		sleep: (ms, signal) => new Promise((resolve, reject) => {
 			const t = setTimeout(resolve, ms);
@@ -102,7 +102,7 @@
 
 		let retryAfterMs = parseRetryAfter(headers);
 		const quotaIds = [];
-		if (e && Array.isArray(e.details)) for (const d of e.details) {          // Google RPC details
+		if (e && Array.isArray(e.details)) for (const d of e.details) { // Google RPC details
 			if (d && typeof d.retryDelay === 'string') { const ms = parseDuration(d.retryDelay); if (ms !== null && retryAfterMs === null) retryAfterMs = ms; }
 			if (d && Array.isArray(d.violations)) d.violations.forEach(v => quotaIds.push(String(v.quotaId || v.quotaMetric || '')));
 		}
@@ -120,7 +120,7 @@
 			if (/credit balance|insufficient|billing/.test(lower)) kind = 'quota_exhausted';
 			else if (/api key not valid|api_key_invalid|invalid api key|invalid x-api-key/.test(lower)) kind = 'auth';
 			else kind = 'bad_request';
-		} else if (status === 408 || status === 504) kind = 'timeout';   // a gateway gave up waiting: retrying only repeats the wait
+		} else if (status === 408 || status === 504) kind = 'timeout'; // a gateway gave up waiting: retrying only repeats the wait
 		else if (status >= 500) kind = 'server';
 		else kind = 'bad_request';
 		if (status === 504) msg += ' — a proxy or ingress in front of the model stopped waiting. ' + PROXY_HINT;
@@ -181,7 +181,7 @@
 				};
 				if (system) body.system = system;
 				if (profile.temperature !== null && profile.temperature !== undefined) body.temperature = profile.temperature;
-				if (jsonSchema) {   // forced tool call = reliable structured output
+				if (jsonSchema) { // forced tool call = reliable structured output
 					body.tools = [{ name: 'respond', description: 'Return the result', input_schema: jsonSchema }];
 					body.tool_choice = { type: 'tool', name: 'respond' };
 				}
@@ -228,7 +228,7 @@
 			},
 		},
 
-		'openai-compat': {   // OpenAI, OpenRouter, Ollama (/v1), LM Studio, vLLM...
+		'openai-compat': { // OpenAI, OpenRouter, Ollama (/v1), LM Studio, vLLM...
 			build({ baseUrl, model, system, parts, jsonSchema, profile, provider }) {
 				const sys = jsonSchema ? withSchema(system, jsonSchema) : system;
 				const messages = [];
@@ -299,7 +299,7 @@
 				const cleanup = async () => {
 					const work = (async () => {
 						if (!finished) await stopJob();
-						await call('DELETE', `/v1/chats/${chatId}`, undefined, T.stopTimeoutMs, null);   // may be forbidden: ignored
+						await call('DELETE', `/v1/chats/${chatId}`, undefined, T.stopTimeoutMs, null); // may be forbidden: ignored
 					})().catch(() => {});
 					await Promise.race([work, new Promise(r => setTimeout(r, T.cleanupMaxMs))]);
 				};
@@ -345,17 +345,17 @@
 						finished = true;
 						return ADAPTERS['openai-compat'].parse(sub, { profile, provider });
 					}
-					if (sub && sub.message && typeof sub.message.content === 'string' && sub.message.content) {   // synchronous, Ollama shape
+					if (sub && sub.message && typeof sub.message.content === 'string' && sub.message.content) { // synchronous, Ollama shape
 						finished = true;
 						return { text: sub.message.content, usage: { inputTokens: sub.prompt_eval_count ?? null, outputTokens: sub.eval_count ?? null } };
 					}
-					if (sub && Array.isArray(sub.task_ids)) sub.task_ids.forEach(i => taskIds.add(i));   // newer versions: {status, task_ids, chat_id}
+					if (sub && Array.isArray(sub.task_ids)) sub.task_ids.forEach(i => taskIds.add(i)); // newer versions: {status, task_ids, chat_id}
 					taskId = sub && (sub.task_id || (Array.isArray(sub.task_ids) && sub.task_ids[0]));
 					if (!taskId) throw new AIError('bad_request', 'Open WebUI did not start a background job. Its reply was: ' + String(subText).replace(/\s+/g, ' ').slice(0, 400));
 
 					// 4. poll
 					let fails = 0;
-					const tol = async fn => {   // tolerate short network trouble: the job keeps running on the server
+					const tol = async fn => { // tolerate short network trouble: the job keeps running on the server
 						try { const r = await fn(); fails = 0; return r; }
 						catch (e) {
 							if (e instanceof AIError && ['network', 'timeout', 'server'].includes(e.kind) && ++fails <= T.maxPollFailures) return undefined;
@@ -378,7 +378,7 @@
 
 					let wait = T.pollMs, n = 0, idle = 0;
 					for (;;) {
-						await config.sleep(wait, signal);   // rejects with 'cancelled' on abort
+						await config.sleep(wait, signal); // rejects with 'cancelled' on abort
 						wait = Math.min(T.pollMaxMs, Math.round(wait * 1.25));
 						if (Date.now() > deadline) throw new AIError('timeout', `The Open WebUI job did not finish within ${Math.round((profile.timeoutMs || provider.defaultTimeoutMs) / 60000)} min and was cancelled. Raise this profile's timeout (Settings → AI → Advanced).`);
 						n++;
@@ -428,7 +428,7 @@
 				.filter(m => !/aqa|imagen|veo|-image/i.test(m.id)),
 				next: j.nextPageToken || null }),
 		},
-		'openai-compat': {   // OpenAI, OpenRouter, Ollama (/v1/models), LM Studio, vLLM
+		'openai-compat': { // OpenAI, OpenRouter, Ollama (/v1/models), LM Studio, vLLM
 			request: ({ base }) => ({ url: base + '/models', headers: {} }),
 			parse: (j, { provider }) => ({ models: (Array.isArray(j.data) ? j.data : []).filter(m => m && m.id)
 				.filter(m => provider.id !== 'openai' || !NOT_CHAT.test(m.id))
@@ -437,8 +437,8 @@
 				next: null }),
 		},
 	};
-	LIST['openwebui-async'] = LIST['openai-compat'];   // GET {base}/models
-	function sortModels(models, provider) {   // vendors: newest version first; local servers: A-Z
+	LIST['openwebui-async'] = LIST['openai-compat']; // GET {base}/models
+	function sortModels(models, provider) { // vendors: newest version first; local servers: A-Z
 		const cmp = (a, b) => a.id.localeCompare(b.id, undefined, { numeric: true });
 		return models.sort(['anthropic', 'gemini', 'openai'].includes(provider.id) ? (a, b) => cmp(b, a) : cmp);
 	}
@@ -532,7 +532,7 @@
 		const adapter = ADAPTERS[provider.adapter];
 		if (!adapter) throw new AIError('bad_request', 'Unknown adapter: ' + provider.adapter);
 		const baseUrl = (profile.baseUrl || provider.defaultBaseUrl).replace(/\/+$/, '');
-		if (adapter.execute) {   // job-style adapters run their own request flow
+		if (adapter.execute) { // job-style adapters run their own request flow
 			try { meta.host = new URL(baseUrl).host; } catch (_) { meta.host = baseUrl; }
 			const out = await withKeys(profile, provider, async (apiKey, proxy) => {
 				const headers = Object.assign({ 'content-type': 'application/json' }, profile.extraHeaders || {});
@@ -568,7 +568,7 @@
 	async function run(opts) {
 		const { taskId, system = '', jsonSchema = null, profileId = null, signal = null, onWait = null,
 			promptVersion = null, boardId = null, componentId = null } = opts;
-		await AIDB.init();   // seeds providers/tasks on first use; memoized
+		await AIDB.init(); // seeds providers/tasks on first use; memoized
 		const parts = await normalizeParts(opts.parts);
 		const imageCount = parts.filter(p => p.type === 'image').length;
 		if (signal && signal.aborted) throw new AIError('cancelled', 'Cancelled');
@@ -607,7 +607,7 @@
 				AIDB.logUsage({ taskId, profileId: profile.id, providerId: provider.id, host: meta.host, model: profile.model,
 					imageCount, bytesSent: meta.bytesSent, inputTokens: out ? out.usage.inputTokens : null,
 					outputTokens: out ? out.usage.outputTokens : null, status: err ? err.kind : 'ok', latencyMs,
-					promptVersion, boardId, componentId }).catch(() => {});   // logging must never break a request
+					promptVersion, boardId, componentId }).catch(() => {}); // logging must never break a request
 				attempts.push({ profileId: profile.id, profileName: profile.name, kind: err ? err.kind : 'ok', message: err ? err.message : null,
 					retryAfterMs: err ? err.retryAfterMs ?? null : null, resetAt: err ? err.resetAt ?? null : null, latencyMs });
 
@@ -625,7 +625,7 @@
 				}
 				if (waitMs === null || waitMs > config.maxWaitMs) break;   // fall through to the next profile
 				if (onWait) { try { onWait({ profile, waitMs, kind: err.kind }); } catch (_) {} }
-				await config.sleep(waitMs, signal);                        // rejects with 'cancelled' on abort
+				await config.sleep(waitMs, signal); // rejects with 'cancelled' on abort
 			}
 		}
 		lastErr.attempts = attempts;

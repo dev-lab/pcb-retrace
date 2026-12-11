@@ -6,12 +6,12 @@
 
 /*
  * settings-ui.js - Self-contained UI kit + Settings dialog shell.
- *   SettingsUI.registerCategory({id, title, icon, order, render(container, api)})
- *   SettingsUI.open(categoryId?) / close() / refresh()
- *   SettingsUI.ask({title, note, fields, okText, danger, validate, onSubmit}) -> Promise<values|result|null>
- *   SettingsUI.confirm(message, {title, okText, danger}) -> Promise<boolean>
- *   SettingsUI.toast(msg, 'err'|'ok')
- *   SettingsUI.h(tag, props, ...children)   (safe DOM builder; never uses innerHTML)
+ *	SettingsUI.registerCategory({id, title, icon, order, render(container, api)})
+ *	SettingsUI.open(categoryId?) / close() / refresh()
+ *	SettingsUI.ask({title, note, fields, okText, danger, validate, onSubmit}) -> Promise<values|result|null>
+ *	SettingsUI.confirm(message, {title, okText, danger}) -> Promise<boolean>
+ *	SettingsUI.toast(msg, 'err'|'ok')
+ *	SettingsUI.h(tag, props, ...children) (safe DOM builder; never uses innerHTML)
  *
  * Layout: desktop = category list on the left; <=700px = full-screen drill-down
  * (category list first, then the category with a back arrow).
@@ -132,8 +132,8 @@
 
 	// ── Generic dialog ─────────────────────────────────────────────────
 	// field: {name,label,type:'text'|'password'|'number'|'select'|'textarea'|'checkbox'|'note',
-	//         value,placeholder,options:[{value,label}],required,hint,hintFn(values),
-	//         showIf:{field,eq}|{field,in:[..]}, autocomplete, warn(note only), text(note only)}
+	//	   value,placeholder,options:[{value,label}],required,hint,hintFn(values),
+	//	   showIf:{field,eq}|{field,in:[..]}, autocomplete, warn(note only), text(note only)}
 	// Hidden (showIf false) fields are omitted from values and validation.
 	// validate(values) -> error string | falsy.  onSubmit(values) may be async; if it
 	// throws, the message is shown inline and the dialog stays open.
@@ -165,7 +165,7 @@
 				}
 			};
 
-			const ctx = { set: (name, val) => { if (inputs[name]) { inputs[name].value = val; sync(); } }, refresh: sync };   // for field.button / field.onChange
+			const ctx = { set: (name, val) => { if (inputs[name]) { inputs[name].value = val; sync(); } }, refresh: sync }; // for field.button / field.onChange
 			let first = null;
 			for (const f of fields) {
 				if (f.type === 'note') {
@@ -183,13 +183,13 @@
 				} else if (f.type === 'checkbox') {
 					input = h('input', { type: 'checkbox' });
 					input.checked = !!f.value;
-				} else if (f.type === 'list') {   // searchable single-choice list: options [{value,label,sub}], submitOnPick
+				} else if (f.type === 'list') { // searchable single-choice list: options [{value,label,sub}], submitOnPick
 					input = h('input', { type: 'hidden' });
 					input.value = f.value || '';
 					const filter = h('input', { type: 'text', placeholder: f.placeholder || 'Filter…', autocomplete: 'off' });
 					filter.value = f.query || '';
 					const rowsEl = h('div', { class: 'sui-list-rows' });
-					const cap = f.maxRows || 200;   // big lists (thousands of KiCad symbols): render only the first rows
+					const cap = f.maxRows || 200; // big lists (thousands of KiCad symbols): render only the first rows
 					const draw = () => {
 						const q = filter.value.trim(), ql = q.toLowerCase();
 						const match = f.filter ? (o => f.filter(q, o)) : (o => !ql || (o.label + ' ' + (o.sub || '')).toLowerCase().includes(ql));
@@ -218,7 +218,7 @@
 						onclick: () => { input.type = input.type === 'password' ? 'text' : 'password'; } }, '👁');
 					ctl = h('div', { class: 'sui-pw' }, input, eye);
 				}
-				if (f.button) {   // {label, onClick(values, {set(name,value), refresh()})}: small action next to the input
+				if (f.button) { // {label, onClick(values, {set(name,value), refresh()})}: small action next to the input
 					const b = h('button', { type: 'button', class: 'sui-btn' }, f.button.label);
 					b.addEventListener('click', async () => {
 						if (busy) return;

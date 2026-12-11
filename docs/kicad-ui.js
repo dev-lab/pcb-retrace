@@ -18,7 +18,7 @@
 	'use strict';
 	const SUI = window.SettingsUI, h = SUI.h;
 	const BUNDLED = './assets/kicad-symbols-master.zip';
-	const PROTECTED_LIBS = ['Device'];   // auto-imported by Schema and used by the default resolve rules
+	const PROTECTED_LIBS = ['Device']; // auto-imported by Schema and used by the default resolve rules
 
 	const connect = () => window.PcbDbCore.connect();
 	const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -154,7 +154,7 @@
 		const list = [...libs].map(([name, files]) => ({ name, count: files.length })).sort((a, b) => a.name.localeCompare(b.name));
 		const chosen = await pickLibraries(list, n => existing.has(n) || n === 'Device');
 		if (!chosen || !chosen.length) { await reader.close(); return null; }
-		return K.importSelectedFromZip({ reader, entries }, chosen.flatMap(n => libs.get(n)), setStatus);   // closes the reader
+		return K.importSelectedFromZip({ reader, entries }, chosen.flatMap(n => libs.get(n)), setStatus); // closes the reader
 	}
 
 	async function importFromBuffer(buf, name) {

@@ -17,8 +17,8 @@
 		'OpenRouter also forwards the request to the model vendor you chose, so both sets of terms apply. ' +
 		'Avoid sending boards you consider sensitive unless you have checked the terms.';
 	const NONE = '__none__', NEW = '__new__';
-	const testResults = new Map();   // profileId -> last test result (session only)
-	const testRuns = new Map();      // profileId -> AbortController of a running test
+	const testResults = new Map();	// profileId -> last test result (session only)
+	const testRuns = new Map();	// profileId -> AbortController of a running test
 	const OWUI_NOTE = 'Open WebUI: requests run as a background job and are polled, so slow models are not cut off by proxy timeouts, ' +
 		'and a request can be cancelled. Base URL is the API root, e.g. https://host/api (no /v1). The key is an Open WebUI API key ' +
 		'(Settings → Account). A temporary chat is created for each request and deleted afterwards.';
@@ -63,7 +63,7 @@
 		const fixedProv = cur ? provById[cur.providerId] : null;
 		const editableIds = providers.filter(p => p.baseUrlEditable).map(p => p.id);
 		const provOf = v => fixedProv || provById[v.provider] || providers[0];
-		let fetched = null;   // { providerId, count } after a successful model fetch
+		let fetched = null; // { providerId, count } after a successful model fetch
 
 		// Ask the endpoint for its models (key = unsaved input, or an existing vault credential), then let the user pick.
 		const fetchModels = async (v, ctx) => {
@@ -74,7 +74,7 @@
 			if (v.secret === NEW) {
 				if (!v.newKey) throw new Error('Enter the API key first.');
 				models = await call(v.newKey);
-			} else if (v.secret !== NONE) models = await V.withSecret(v.secret, call);   // may ask to unlock the vault
+			} else if (v.secret !== NONE) models = await V.withSecret(v.secret, call); // may ask to unlock the vault
 			else models = await call(null);
 			if (!models.length) throw new Error('The server returned no models.');
 			fetched = { providerId: prov.id, count: models.length };
@@ -162,7 +162,7 @@
 					const p = await AIDB.createProfile(Object.assign(data, {
 						apiKey: v.secret === NEW ? v.newKey : undefined, vaultId,
 						secretId: v.secret !== NONE && v.secret !== NEW ? v.secret : undefined, secretLabel: `${v.name} key` }));
-					for (const t of tasks) {             // first profile becomes the default for every task it can serve
+					for (const t of tasks) { // first profile becomes the default for every task it can serve
 						if (t.requiresVision && !prov.supportsVision) continue;
 						if (!(await AIDB.getRouting(t.id)).length) await AIDB.setRouting(t.id, [p.id]);
 					}
@@ -209,7 +209,7 @@
 					const ctl = new AbortController();
 					testRuns.set(p.id, ctl);
 					testResults.delete(p.id);
-					api.refresh();   // shows the "Cancel test" state
+					api.refresh(); // shows the "Cancel test" state
 					try {
 						const r = await AI.testProfile(p.id, { signal: ctl.signal });
 						if (r.kind === 'cancelled') SUI.toast('Test cancelled');

@@ -45,7 +45,7 @@
 	function ruleDialog(rule, idx) {
 		const fields = [
 			{ name: 'name', label: 'Rule name', value: rule ? rule.name : '', placeholder: 'e.g. Electrolytic capacitor' },
-			{ name: 'ref', label: 'Reference letters', value: rule ? rule.ref : '', required: true, placeholder: 'C   or   D, LED',
+			{ name: 'ref', label: 'Reference letters', value: rule ? rule.ref : '', required: true, placeholder: 'C or D, LED',
 				hint: 'Compared exactly: C matches C12 but not CN1.' },
 			{ name: 'descAny', label: 'Description contains any of (optional)', value: rule ? rule.descAny.join(', ') : '', placeholder: 'electrolytic, tantalum' },
 			{ name: 'valueRegex', label: 'Value matches (optional regular expression)', value: rule ? rule.valueRegex : '', placeholder: '^\\d+\\s*[uµ]F' },

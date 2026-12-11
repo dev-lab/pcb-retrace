@@ -6,10 +6,10 @@
 
 /*
  * settings-store.js - Generic key/value application settings (IndexedDB store "settings").
- *   await AppSettings.get('schematic.autoResolve', true)
- *   await AppSettings.set('schematic.resolveRules', {...}, 'components')
- *   await AppSettings.list('components') -> [{key, value}]
- *   await AppSettings.remove(key)
+ *	await AppSettings.get('schematic.autoResolve', true)
+ *	await AppSettings.set('schematic.resolveRules', {...}, 'components')
+ *	await AppSettings.list('components') -> [{key, value}]
+ *	await AppSettings.remove(key)
  * Values must be JSON-serialisable (they are cloned on the way in and out).
  * Global (not per device/board). Never put secrets here: use the vault.
  */

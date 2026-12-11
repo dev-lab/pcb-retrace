@@ -263,7 +263,7 @@ class NetManager {
 		}
 	}
 
-	// in the row: 
+	// in the row:
 	async copyLink(id) {
 		const net = await this.db._tx('nets', 'readonly', s => s.get(id));
 		if (net) DeepLink.openDialog({ net: net.name, view: 'inspect' });

@@ -9,11 +9,11 @@
  * Requires db-core.js (window.PcbDbCore, window.uuid) and WebCrypto.
  *
  * Modes:
- *   passphrase - AES-GCM key derived with PBKDF2-SHA256 (600k). Key lives in
- *                memory only; auto-locks after N idle minutes (null = never).
- *   device     - random NON-EXTRACTABLE AES-GCM CryptoKey stored in IndexedDB.
- *                No prompt. Protects copied profiles/backups, NOT malicious
- *                scripts running on this origin (they can use, not copy, the key).
+ *	passphrase	- AES-GCM key derived with PBKDF2-SHA256 (600k). Key lives in
+ *			  memory only; auto-locks after N idle minutes (null = never).
+ *	device		- random NON-EXTRACTABLE AES-GCM CryptoKey stored in IndexedDB.
+ *			  No prompt. Protects copied profiles/backups, NOT malicious
+ *			  scripts running on this origin (they can use, not copy, the key).
  *
  * Plaintext only ever exists inside withSecret()/withSecretFor() callbacks.
  * AES-GCM AAD = "vaultId:secretId:keyVersion" (ciphertext can't be moved).
@@ -30,7 +30,7 @@
 
 	class VaultError extends Error {
 		// codes: locked, cancelled, bad_passphrase, not_found, invalid,
-		//        decrypt_failed, stale_key_version, not_empty, exists
+		//	  decrypt_failed, stale_key_version, not_empty, exists
 		constructor(code, msg) { super(msg || code); this.name = 'VaultError'; this.code = code; }
 	}
 
@@ -108,8 +108,8 @@
 	}
 
 	// ── Unlock state, auto-lock, events ────────────────────────────────
-	const keys = new Map();       // vaultId -> { key, timer }
-	const pending = new Map();    // vaultId -> in-flight unlock promise
+	const keys = new Map();		// vaultId -> { key, timer }
+	const pending = new Map();	// vaultId -> in-flight unlock promise
 	const listeners = new Set();
 	let prompter = null;
 
@@ -263,7 +263,7 @@
 	}
 
 	// opts: { toMode, passphrase (current, if leaving passphrase mode),
-	//         newPassphrase (if entering passphrase mode), autoLockMinutes }
+	//	   newPassphrase (if entering passphrase mode), autoLockMinutes }
 	async function changeMode(vaultId, opts = {}) {
 		const v = await getVaultRec(vaultId);
 		if (!v) throw new VaultError('not_found');

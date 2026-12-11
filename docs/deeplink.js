@@ -7,7 +7,7 @@
 (function () {
 	'use strict';
 	const norm = s => String(s || '').trim().toLowerCase();
-	const clip  = (s, n = 80) => { s = String(s); return s.length > n ? s.slice(0, n) + '…' : s; };
+	const clip = (s, n = 80) => { s = String(s); return s.length > n ? s.slice(0, n) + '…' : s; };
 	const clean = (s, n = 120) => String(s).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 	const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 	const CANCEL = Symbol('cancel');
@@ -27,7 +27,7 @@
 	function formDirty() {
 		const v = id => document.getElementById(id).value.trim();
 		const id = v('inp-id'), c = id && bomData.find(x => x.id === id);
-		if (!c) return !!(v('inp-label') || v('inp-value') || v('inp-desc'));   // new, unsaved part
+		if (!c) return !!(v('inp-label') || v('inp-value') || v('inp-desc')); // new, unsaved part
 		return v('inp-label').toUpperCase() !== c.label || v('inp-value') !== (c.value || '').trim() || v('inp-desc') !== (c.desc || '').trim();
 	}
 
@@ -39,9 +39,9 @@
 	const toast = (m, t) => window.SettingsUI.toast(m, t);
 
 	const FORMATS = {
-		markdown: { label: 'Markdown', fn: (c, u) => `[${clean(c, 200).replace(/[\\`*_{}\[\]()<>#+!|~]/g, '\\$&')}](${u})` },
-		html:     { label: 'HTML',     fn: (c, u) => `<a href="${escHtml(u)}">${escHtml(clean(c, 200))}</a>` },
-		url:      { label: 'Plain URL', fn: (c, u) => u },
+		markdown: { label: 'Markdown',	fn: (c, u) => `[${clean(c, 200).replace(/[\\`*_{}\[\]()<>#+!|~]/g, '\\$&')}](${u})` },
+		html:	  { label: 'HTML',	fn: (c, u) => `<a href="${escHtml(u)}">${escHtml(clean(c, 200))}</a>` },
+		url:	  { label: 'Plain URL',	fn: (c, u) => u },
 	};
 
 	// ── build / parse ──────────────────────────────────────────────
@@ -83,7 +83,7 @@
 		dev: (deviceList.find(d => d.id === currentDeviceId) || {}).name,
 		board: (bomList.find(b => b.id === currentBomId) || {}).name,
 	});
-	function mapTarget() {   // centre + visible width of the Images tab, as fractions
+	function mapTarget() { // centre + visible width of the Images tab, as fractions
 		const el = document.querySelector('#map-content .pcb-image'), rec = bomImages.find(i => i.id === currentImgId);
 		if (!el || !rec || !el.naturalWidth) return null;
 		const vp = document.getElementById('map-viewport'), W = el.naturalWidth, H = el.naturalHeight, s = mapState.scale;
@@ -153,7 +153,7 @@
 				const bmp = await createImageBitmap(img.blob), W = bmp.width, H = bmp.height; bmp.close();
 				const vp = document.getElementById('map-viewport'), vw = vp.clientWidth, vh = vp.clientHeight;
 				const raw = t.span ? vw / (t.span * W) : Math.min(vw / W, vh / H) * 4;
-				const scale = clamp(raw, 0.1, 10);            // the same range the wheel handler allows
+				const scale = clamp(raw, 0.1, 10); // the same range the wheel handler allows
 				mapState = { scale, x: vw / 2 - t.x * W * scale, y: vh / 2 - t.y * H * scale, isDragging: false, startX: 0, startY: 0 };
 				updateTransform(); renderPins();
 			}
@@ -181,10 +181,10 @@
 
 	// Returns true when the URL carried a link (so the caller skips other startup navigation).
 	async function handleLocation() {
-		if (window.top !== window.self) return false;   // never act on links inside a frame
+		if (window.top !== window.self) return false; // never act on links inside a frame
 		const t = parse(location.hash);
 		if (!t) return false;
-		history.replaceState(history.state, '', location.pathname + location.search);   // refresh must not re-trigger
+		history.replaceState(history.state, '', location.pathname + location.search); // refresh must not re-trigger
 		try { await go(t); } catch (e) { console.error('[deeplink]', e); toast('Could not open the link', 'err'); }
 		return true;
 	}

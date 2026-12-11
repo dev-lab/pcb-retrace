@@ -10,12 +10,12 @@
  *
  * IndexedDB has no foreign keys, so this module is the ONLY place that writes the
  * ai* stores: it enforces references and handles cascades.
- *   aiProfiles.providerId   -> aiProviders.id   (must exist)
- *   aiTaskRouting.taskId    -> aiTasks.id        (must exist)
- *   aiTaskRouting.profileId -> aiProfiles.id     (must exist; deleted with the profile)
- *   profile API key / proxy auth -> Vault secrets via secretRefs
- *        (consumerType 'aiProfile', roles 'api-key' and 'proxy-auth')
- *   aiUsageLog.*            -> soft links (rows survive deletion of what they describe)
+ *	aiProfiles.providerId -> aiProviders.id (must exist)
+ *	aiTaskRouting.taskId -> aiTasks.id (must exist)
+ *	aiTaskRouting.profileId -> aiProfiles.id (must exist; deleted with the profile)
+ *	profile API key / proxy auth -> Vault secrets via secretRefs
+ *		(consumerType 'aiProfile', roles 'api-key' and 'proxy-auth')
+ *		aiUsageLog.* -> soft links (rows survive deletion of what they describe)
  *
  * aiUsageLog is metadata only: it never stores prompts, images or keys.
  */
@@ -160,7 +160,7 @@
 			}
 		}
 		return {
-			name, providerId: provider.id, baseUrl, model, extraBody: null,   // provider-specific request parameters are no longer supported
+			name, providerId: provider.id, baseUrl, model, extraBody: null, // provider-specific request parameters are no longer supported
 			maxOutputTokens: int(p.maxOutputTokens, 'Max output tokens', 1),
 			temperature,
 			timeoutMs: int(p.timeoutMs, 'Timeout', 1000) || provider.defaultTimeoutMs || 60000,
@@ -176,8 +176,8 @@
 		return prov;
 	}
 
-	// input: profile fields + optional { apiKey, vaultId } (stored in the vault)
-	//        or { secretId } (attach an existing secret).
+	// input:	profile fields + optional { apiKey, vaultId } (stored in the vault)
+	//		or { secretId } (attach an existing secret).
 	async function createProfile(input) {
 		const provider = await requireProvider(input.providerId);
 		const fields = await normalizeProfile(input, provider);
@@ -293,8 +293,8 @@
 	}
 
 	// ── Usage log (metadata only) ──────────────────────────────────────
-	// entry: { taskId, profileId, providerId, host, model, imageCount, bytesSent, inputTokens,
-	//          outputTokens, status, latencyMs, promptVersion, boardId, componentId }
+	// entry: {	taskId, profileId, providerId, host, model, imageCount, bytesSent, inputTokens,
+	//		outputTokens, status, latencyMs, promptVersion, boardId, componentId }
 	async function logUsage(entry) {
 		const rec = Object.assign({ imageCount: 0, bytesSent: 0, inputTokens: null, outputTokens: null,
 			promptVersion: null, boardId: null, componentId: null }, entry, { id: newId(), timestamp: now() });

@@ -10,16 +10,16 @@
  * Package pictures for the matches come from package-db.js (store "packages"); the two are linked by package name.
  *
  * CSV columns (header row required; only marking and part_number are mandatory):
- *   marking,part_number,package,component_type,manufacturer,description.
+ *	marking,part_number,package,component_type,manufacturer,description.
  * The CSV, or a .zip containing one or more .csv files, is imported once
  * into IndexedDB. It is reference data: it is never included in device/board exports.
  *
- *   await MarkingDB.count()
- *   await MarkingDB.lookup({ marking: 'W1M', package: 'SOT-23', type: 'transistor', limit: 12 })
- *     -> [{ partNumber, package, type, rawType, manufacturer, description, marking, exact, score }]
- *   await MarkingDB.ensureLoaded()   import the bundled file in the background if the table is empty
- *   MarkingDB.busy() / MarkingDB.onChange(cb)
- *   await MarkingDB.importUrl(url, onProgress) / importFile(file, onProgress) / removeAll()
+ *	await MarkingDB.count()
+ *	await MarkingDB.lookup({ marking: 'W1M', package: 'SOT-23', type: 'transistor', limit: 12 })
+ *	  -> [{ partNumber, package, type, rawType, manufacturer, description, marking, exact, score }]
+ *	await MarkingDB.ensureLoaded() import the bundled file in the background if the table is empty
+ *	MarkingDB.busy() / MarkingDB.onChange(cb)
+ *	await MarkingDB.importUrl(url, onProgress) / importFile(file, onProgress) / removeAll()
  *
  * Lookups are tolerant: the marking is normalised (case, spaces, dashes), and visually confusable characters
  * (0/O, 1/I, 5/S, 8/B, 2/Z, 6/G, W/M) are tried as alternative readings, ranked below the exact reading.
@@ -132,7 +132,7 @@
 		const d = await connect();
 		if (!d.objectStoreNames.contains(STORE)) return [];
 		const idx = d.transaction(STORE, 'readonly').objectStore(STORE).index('mk');
-		const wanted = new Map();   // variant -> fewest swaps
+		const wanted = new Map(); // variant -> fewest swaps
 		toks.forEach(t => variants(t).forEach(([v, n]) => { if (!wanted.has(v) || wanted.get(v) > n) wanted.set(v, n); }));
 		const entries = [...wanted.entries()];
 		const results = await Promise.all(entries.map(([v]) => req(idx.getAll(IDBKeyRange.only(v), 300))));
@@ -336,7 +336,7 @@
 	// ── Settings -> Part markings ──────────────────────────────────────
 	async function renderCategory(el, api) {
 		const SUI = window.SettingsUI, h = SUI.h;
-		if (!_busy && !(await optedOut())) ensureLoaded();   // opening the page also starts the import
+		if (!_busy && !(await optedOut())) ensureLoaded(); // opening the page also starts the import
 		const n = await count(true), meta = await getMeta();
 		el.append(h('div', { class: 'sui-note' },
 			'A local table of SMD marking codes (for example “W1M” on a SOT-23) and the devices they belong to. ✨ Identify reads the code ' +

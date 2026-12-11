@@ -7,10 +7,10 @@
 // ── Undo history ─────────────────────────────────────────────
 // Kept separate to avoid circular imports between interaction.js and ui.js.
 //
-//   pushHistory()      cheap snapshot: positions / rotations (drags, rotations, re-routes)
-//   pushHistory(true)  FULL snapshot: also symbol, pin set and pin mapping of every component.
-//                      Use it before anything that changes symbols; one entry = one undo step,
-//                      however many components the operation touches (e.g. auto-resolve).
+// pushHistory()	cheap snapshot: positions / rotations (drags, rotations, re-routes)
+// pushHistory(true)	FULL snapshot: also symbol, pin set and pin mapping of every component.
+//			Use it before anything that changes symbols; one entry = one undo step,
+//			however many components the operation touches (e.g. auto-resolve).
 import { S }				 from './state.js';
 import { routeWires } from './layout.js';
 import { render }			from './draw.js';
