@@ -65,6 +65,8 @@
 		return `${name || ref.consumerType + ' ' + String(ref.consumerId).slice(0, 8)} · ${ref.role}`;
 	}
 
+	const usageOptions = () => Object.entries(V.USAGES).map(([value, label]) => ({ value, label }));
+
 	// ── Dialogs ────────────────────────────────────────────────────────
 	async function createVaultDialog(o = {}) {
 		const pw = { field: 'mode', eq: 'passphrase' };
@@ -99,14 +101,19 @@
 			fields.push({ name: 'vault', label: 'Vault', type: 'select', value: defVault,
 				options: vaults.map(v => ({ value: v.id, label: `${v.id} (${v.mode})` })) });
 		fields.push({ name: 'label', label: 'Label', value: o.label || '', required: true, placeholder: 'e.g. Google AI Studio key' });
-		if (!o.kind) fields.push({ name: 'kind', label: 'Type', type: 'select', value: 'api-key',
-			options: V.KINDS.map(k => ({ value: k, label: KIND_LABEL[k] || k })) });
+		if (!o.usage) fields.push({ name: 'usage', label: 'Used for', type: 'select', value: 'ai', options: usageOptions() });
+		fields.push({ name: 'host', label: 'Server (the credential is only sent there)', value: o.host || '', placeholder: 'https://cloud.example.com',
+			hint: 'Required for WebDAV and S3. Optional otherwise.' });
 		fields.push({ name: 'username', label: 'Username (optional)' });
 		fields.push({ name: 'value', label: 'Secret', type: 'password', required: true, autocomplete: 'off' });
 		return SUI.ask({
 			title: 'Add credential', fields, okText: 'Save',
-			onSubmit: v => V.putSecret({ vaultId: v.vault || defVault, label: v.label, kind: o.kind || v.kind,
-				username: v.username || null, value: v.value, ref: o.ref }),
+			validate: v => ['webdav', 's3'].includes(o.usage || v.usage) && !(V.hostOf(v.host) && v.username) ? 'WebDAV and S3 need a server and a user name (for S3: the access key)' : null,
+			onSubmit: v => {
+				const usage = o.usage || v.usage;
+				return V.putSecret({ vaultId: v.vault || defVault, label: v.label, usage, host: v.host,
+					kind: o.kind || { ai: 'api-key', zip: 'zip-passphrase' }[usage] || 'password', username: v.username || null, value: v.value, ref: o.ref });
+			},
 		});
 	}
 
@@ -115,13 +122,15 @@
 			title: 'Edit credential',
 			fields: [
 				{ name: 'label', label: 'Label', value: s.label, required: true },
+				{ name: 'usage', label: 'Used for', type: 'select', value: s.usage, options: usageOptions() },
+				{ name: 'host', label: 'Server (the credential is only sent there)', value: s.host || '' },
 				{ name: 'username', label: 'Username (optional)', value: s.username || '' },
 				{ name: 'value', label: 'New secret', type: 'password', hint: 'Leave empty to keep the current secret.' },
 			],
 			okText: 'Save',
 			onSubmit: v => v.value
-				? V.putSecret({ id: s.id, vaultId: s.vaultId, label: v.label, kind: s.kind, username: v.username || null, value: v.value })
-				: V.updateSecretMeta(s.id, { label: v.label, username: v.username || null }),
+				? V.putSecret({ id: s.id, vaultId: s.vaultId, label: v.label, kind: s.kind, username: v.username || null, value: v.value, usage: v.usage, host: v.host })
+				: V.updateSecretMeta(s.id, { label: v.label, username: v.username || null, usage: v.usage, host: v.host }),
 		});
 	}
 
@@ -187,7 +196,8 @@
 		return h('div', { class: 'sui-card' },
 			h('div', { class: 'sui-card-top' },
 				h('span', { class: 'sui-card-title' }, s.label),
-				h('span', { class: 'sui-badge' }, KIND_LABEL[s.kind] || s.kind),
+				h('span', { class: 'sui-badge' }, V.USAGES[s.usage] || s.usage),
+				s.host ? h('span', { class: 'sui-badge blue' }, s.host) : null,
 				refs.length ? null : h('span', { class: 'sui-badge warn' }, 'unused'),
 				h('span', { class: 'sui-grow' }),
 				h('span', { class: 'sui-muted' }, 'vault: ' + s.vaultId)),

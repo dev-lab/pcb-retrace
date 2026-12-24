@@ -9,7 +9,7 @@
 ## 🔍 Overview
 **PCB ReTrace** is a local-first web application designed for electronics engineers, repair technicians, and hardware hackers. It helps you move from a physical PCB to a digital representation using only photographs.
 
-It runs 100% client-side using HTML5, Vanilla JS, and WebAssembly. Your photos, BOM, nets and schematics stay in your browser, and **no project data is uploaded to any PCB ReTrace server.** The only project content that can leave your browser is what you explicitly send to an AI provider you configured yourself (see [AI features](#-ai-features-optional)). See also [Network access](#-network-access) for the libraries and analytics the pages load.
+It runs 100% client-side using HTML5, Vanilla JS, and WebAssembly. Your photos, BOM, nets and schematics stay in your browser, and **no project data is uploaded to any PCB ReTrace server.** The only project content that can leave your browser is what you explicitly send to an AI provider you configured yourself (see [AI features](#-ai-features-optional)) and, if you set up sync, the data kept on the sync server you chose (see [Sync](#-sync-between-browsers-optional)). See also [Network access](#-network-access) for the libraries and analytics the pages load.
 
 ## ✨ Key Features
 
@@ -32,9 +32,10 @@ It runs 100% client-side using HTML5, Vanilla JS, and WebAssembly. Your photos, 
   * Resistor Color Code Decoder (3-6 bands)
   * Inductor Color Code Decoder
   * Air-core Coil Calculator
-* **Backup and sharing:** export a device or a single board as a ZIP (images, BOM, nets, stitching, schematic layouts), optionally protected with an AES-256 passphrase; import by file, drag and drop, or URL. API keys, AI logs and the reference databases are never exported.
+* **Backup and sharing:** export a device or a single board as a ZIP (images, BOM, nets, stitching, schematic layouts), optionally protected with an AES-256 passphrase; import by file, drag and drop, or URL. An import restores a snapshot: the boards in the file replace the local boards with the same id, they are never mixed with them. API keys, AI logs and the reference databases are never exported.
+* **Sync between browsers (optional):** keep a device up to date on your computers and phones through **your own** Nextcloud/WebDAV or S3-compatible store (MinIO, ...). Automatic or on request per device, merged field by field, so two people can work on the same board at the same time. See [Sync](#-sync-between-browsers-optional).
 * **Storage overview:** Settings → Storage shows what uses space in your browser and can request persistent storage.
-* **Privacy First:** All project data is stored in your browser's IndexedDB. It is not uploaded anywhere unless you set up and use an AI profile. Imported files are validated (identifiers and component, net and node names must be free of markup characters) and all imported text is escaped when displayed.
+* **Privacy First:** All project data is stored in your browser's IndexedDB. It is not uploaded anywhere unless you set up and use an AI profile or a sync server. Imported files are validated (identifiers and component, net and node names must be free of markup characters) and all imported text is escaped when displayed.
 
 ## 🤖 AI features (optional)
 
@@ -46,6 +47,23 @@ AI features are **off until you add a profile** in ⚙ Settings → AI. Identifi
 * **Request log:** Settings → AI keeps a local, metadata-only log (time, provider, model, size, status). Prompts, images and keys are never logged.
 * **API keys:** stored encrypted in the browser's IndexedDB in a *vault*, either with a passphrase you choose (AES-GCM, key derived with PBKDF2) or with a non-extractable device key (no prompt). Keys are never included in device or board ZIP exports. Encryption protects against copied browser profiles and backups; it cannot protect against malicious scripts running on the page, so keep third-party scripts to a minimum and use keys with spending limits.
 * **Your own models:** any OpenAI-compatible server works (for example Ollama with a vision model) via the Custom provider. For slow models behind a reverse proxy use the Open WebUI provider (base URL https://host/api). Browsers block plain `http://` endpoints from an `https://` page, so use HTTPS or run the app from `localhost`, and allow the app's origin in the server's CORS settings (`OLLAMA_ORIGINS` for Ollama).
+
+## ☁ Sync between browsers (optional)
+
+Keeps the same device up to date in several browsers (computer, phone, a colleague's) **without any PCB ReTrace server**. You provide the store; the browsers talk to it directly.
+
+* **Stores:** Nextcloud / WebDAV, and S3-compatible object stores (MinIO, AWS S3, ...).
+* **Set up (once per store):**
+  1. *Settings → Security & Credentials* → add a credential. *Used for* = WebDAV or S3 / MinIO, *Server* = the address it may be sent to, user name (S3: access key), secret (Nextcloud: an app password; S3: the secret key).
+  2. *Settings → Sync → Add server*: type, URL (S3: also bucket and region), folder, credential. Saving tests the connection (for S3 also conditional writes, and whether the browser can read ETags).
+  3. In the *Devices* list choose the server for each device. The first sync shows a preview; if the device exists in both places with different content you choose which copy replaces the other (the two are never mixed).
+* **Automatic or on request:** every device has an **Auto** checkbox (on by default). With Auto the current device syncs when you open it, when you come back to the tab or window, 4 seconds after your last edit (immediately when you leave the tab), and the server is checked every 30 seconds (every 2 seconds for 90 seconds after you come back, so work from another browser arrives quickly). With Auto off nothing leaves the browser until you press **☁ Sync** in the device toolbar (also in the ⋮ menu on phones); the button appears only for devices that sync somewhere, and its colour shows the state.
+* **Merging:** against the state at the last sync, per record: BOM rows and layout positions field by field, net nodes one by one. Different components, nets or nodes edited in two browsers all survive; a node deleted in one browser stays deleted; an edit beats a delete. Only when both browsers change the *same field* differently does the newer one win, and the event is listed under *Settings → Sync → Conflicts*. A pull only refreshes what changed, keeps a half-drawn net and an edited BOM form, and leaves other boards alone.
+* **Security:** data (photos included) is stored **unencrypted** on your server: use https and a server you trust. Credentials live in the vault, are bound to a purpose and a server (an AI key can never be offered to a sync server, nor the other way round), and are never exported. Background syncs never ask for a passphrase: if the vault is locked the button turns red and asks you to press it.
+* **Nextcloud:** use an app password, and allow this page's origin (for example `https://pcb.etaras.com`) in the *WebAppPassword* app, with the request headers `Authorization, Depth, Content-Type, If-Match, If-None-Match, Destination, OC-Total-Length, Overwrite` and the methods `PROPFIND, MKCOL, PUT, DELETE, MOVE`. No proxy settings need to change: large photos go up in 512 KB chunks.
+* **S3 / MinIO:** the server must allow this origin with the methods `GET, PUT, HEAD, DELETE`, the headers `Authorization, Content-Type, If-Match, If-None-Match, x-amz-content-sha256, x-amz-date`, and **expose `ETag`**. It must support conditional writes (checked when you save; sync would not be safe otherwise). Objects are uploaded in one request each, so a reverse proxy in front must accept photo-sized bodies (for example nginx `client_max_body_size`). If the ETag cannot be exposed, sync still works in a slower compatibility mode (marked on the server card). Use https; the clock of the device must be within about 15 minutes of the server's.
+* **Housekeeping:** old versions of board data and replaced photos stay on the server until *Clean up server* (next to each device) removes what nothing refers to and is older than 24 hours. It also runs by itself every 25th revision.
+* **Limits:** the two browsers see each other's work after a few seconds, not instantly; only the device you have open syncs in the background; changing a device's server (or a server's address, bucket or folder) makes the next sync a "first sync" again.
 
 ## 🏷 Identification without AI: markings and packages
 
@@ -61,6 +79,7 @@ Project data stays local, but the pages do make some requests:
 * **Google Analytics (gtag.js):** usage statistics.
 * **Google Fonts:** loaded by the Schema page.
 * **AI providers:** only when you configure a profile and press Send.
+* **Sync server:** only when you add one in Settings → Sync and assign a device to it. The data goes straight from your browser to that server.
 
 ## 🚀 Getting Started
 

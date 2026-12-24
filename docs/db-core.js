@@ -34,25 +34,53 @@ window.assertSafeIds = function assertSafeIds(o) {
 	}
 };
 window.assertSafeNames = function assertSafeNames(data) {
-	const SAFE_TOKEN = /^[^<>"'`&\s]{1,64}$/;
+	const clip = (s, n) => String(s).slice(0, n);
+	const SAFE_TOKEN = /^[^<>"'`&\s]{1,64}$/;   // references, node labels
+	// Net names may contain inner spaces ("Net 5V"); nothing that could be markup.
+	const NET_NAME = /^[^<>"'`&\x00-\x1f\s](?:[^<>"'`&\x00-\x1f]{0,62}[^<>"'`&\x00-\x1f\s])?$/;
 	const boards = data.boards || [data];
 	for (const b of boards) {
-		for (const c of b.components || []) if (!SAFE_TOKEN.test(c.label || '')) throw new Error(`Unsafe component reference: ${clip(c.label, 30)}`);
+		for (const c of b.components || []) if (!SAFE_TOKEN.test(c.label || '')) throw new Error(`Unsafe component reference "${clip(c.label, 30)}" (1-64 characters, no spaces, and none of < > " ' & or a backtick)`);
 		for (const n of b.nets || []) {
-			if (!SAFE_TOKEN.test(n.name || '')) throw new Error(`Unsafe net name: ${clip(n.name, 30)}`);
-			for (const nd of n.nodes || []) if (!SAFE_TOKEN.test(nd.label || '')) throw new Error(`Unsafe node name: ${clip(nd.label, 30)}`);
+			if (!NET_NAME.test(n.name || '')) throw new Error(`Unsafe net name "${clip(n.name, 30)}" (1-64 characters, none of < > " ' & or a backtick)`);
+			for (const nd of n.nodes || []) if (!SAFE_TOKEN.test(nd.label || '')) throw new Error(`Unsafe node name "${clip(nd.label, 30)}" (1-64 characters, no spaces, and none of < > " ' & or a backtick)`);
 		}
 	}
 };
 
 window.PcbDbCore = {
 	DB_NAME: 'PcbReTrace',
-	DB_VER: 6,
+	DB_VER: 7,
 
 	// SECURITY: these stores hold credentials / sensitive metadata and must NEVER
 	// be included in device/board ZIP exports. Export code only dumps an explicit
 	// whitelist of stores; keep it that way.
-	PRIVATE_STORES: ['vaults', 'secrets', 'secretRefs', 'aiUsageLog', 'aiJobs'],
+	PRIVATE_STORES: ['vaults', 'secrets', 'secretRefs', 'aiUsageLog', 'aiJobs', 'syncStaging'],
+
+	// ── Modification time (used by sync to decide which edit is newer) ──────────
+	// Server-corrected clock: sync stores the measured offset in localStorage, so every window (Studio, the Schema
+	// iframe) stamps in the same time base. Imports keep the mtime they bring (keepMtimes).
+	_keep: 0,
+	now: function () {
+		let o = 0;
+		try { o = parseFloat(localStorage.getItem('pcb_clock_offset')) || 0; } catch (e) {}
+		return Date.now() + o;
+	},
+	// Tells auto-sync that something was edited: an event in this window, and a storage event for the other
+	// windows of this origin (the Schema iframe writes to the same database).
+	_edited: function () {
+		try { localStorage.setItem('pcb_last_edit', String(Date.now())); } catch (e) {}
+		try { window.dispatchEvent(new Event('pcb-edit')); } catch (e) {}
+	},
+	stamp: function (rec) {
+		if (rec && typeof rec === 'object' && !window.PcbDbCore._keep) rec.mtime = window.PcbDbCore.now();
+		window.PcbDbCore._edited();
+		return rec;
+	},
+	keepMtimes: async function (fn) {
+		window.PcbDbCore._keep++;
+		try { return await fn(); } finally { window.PcbDbCore._keep--; }
+	},
 
 	/**
 	 * Every connection (Studio, Schema iframe, Vault) must call this right after
@@ -239,6 +267,14 @@ window.PcbDbCore = {
 			p.createIndex('alias', 'aliases', {unique: false, multiEntry: true});
 			p.createIndex('name', 'name', {unique: false});
 			p.createIndex('library', 'library', {unique: false});
+		}
+
+		// ══════════════ v7 ══════════════════════════════════════════════
+		// Sync: photos downloaded from the sync target wait here until the apply transaction can use them
+		// (an IndexedDB transaction cannot wait for the network). Emptied after every sync. Never exported.
+		// rows: {sha, bytes}
+		if (!d.objectStoreNames.contains('syncStaging')) {
+			d.createObjectStore('syncStaging', {keyPath: 'sha'});
 		}
 	}
 };

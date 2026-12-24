@@ -32,6 +32,7 @@
 		{ id: 'packages', title: 'Packages', stores: ['packages'], manage: 'packages' },
 		{ id: 'ai', title: 'AI profiles and request log', stores: ['aiProviders', 'aiProfiles', 'aiTasks', 'aiTaskRouting', 'aiUsageLog', 'aiJobs'], manage: 'ai' },
 		{ id: 'security', title: 'Credential vault', stores: ['vaults', 'secrets', 'secretRefs'], manage: 'security' },
+		{ id: 'sync', title: 'Sync (temporary downloads)', stores: ['syncStaging'] },
 		{ id: 'settings', title: 'Settings', stores: ['settings'] },
 	];
 

@@ -58,7 +58,6 @@
 		const [providers, secrets, vaults, tasks] = await Promise.all([
 			AIDB.getProviders(), V.listSecrets(), V.listVaults(), AIDB.getTasks()]);
 		const provById = Object.fromEntries(providers.map(p => [p.id, p]));
-		const keySecrets = secrets.filter(s => s.kind === 'api-key' || s.kind === 'token');
 		const cur = existing ? await AIDB.describeProfile(existing.id) : null;
 		const fixedProv = cur ? provById[cur.providerId] : null;
 		const editableIds = providers.filter(p => p.baseUrlEditable).map(p => p.id);
@@ -118,10 +117,11 @@
 			} });
 
 		// API key
-		const keyOpts = [{ value: NONE, label: 'None' },
-			...keySecrets.map(s => ({ value: s.id, label: `${s.label} (vault: ${s.vaultId})` })),
-			{ value: NEW, label: 'Add a new key…' }];
-		fields.push({ name: 'secret', label: 'API key', type: 'select', value: cur && cur.keyMeta ? cur.keyMeta.id : NONE, options: keyOpts,
+		const urlOf = v => (provOf(v).baseUrlEditable && v.baseUrl) || provOf(v).defaultBaseUrl;
+		fields.push({ name: 'secret', label: 'API key', type: 'select', value: cur && cur.keyMeta ? cur.keyMeta.id : NONE, options: [],
+			optionsFn: v => [{ value: NONE, label: 'None' },
+				...secrets.filter(x => V.fits(x, 'ai', urlOf(v))).map(x => ({ value: x.id, label: `${x.label} (vault: ${x.vaultId})` })),
+				{ value: NEW, label: 'Add a new key…' }],
 			hintFn: v => (v.secret === NONE && provOf(v).keyRequired) ? '⚠ This provider needs a key.' : (provOf(v).keyRequired ? '' : 'Optional for this provider.') });
 		fields.push({ name: 'newKey', label: 'New API key', type: 'password', required: true, showIf: { field: 'secret', eq: NEW } });
 		if (vaults.length > 1) fields.push({ name: 'keyVault', label: 'Store key in vault', type: 'select', value: vaults[0].id,
@@ -177,7 +177,7 @@
 				}
 				await AIDB.updateProfile(cur.id, data);
 				const curKey = cur.keyMeta ? cur.keyMeta.id : NONE;
-				if (v.secret === NEW) await V.putSecret({ vaultId, label: `${v.name} key`, kind: 'api-key', value: v.newKey,
+				if (v.secret === NEW) await V.putSecret({ vaultId, label: `${v.name} key`, kind: 'api-key', value: v.newKey, usage: 'ai', host: data.baseUrl || prov.defaultBaseUrl,
 					ref: { consumerType: AIDB.CONSUMER, consumerId: cur.id, role: 'api-key' } });
 				else if (v.secret !== curKey) await AIDB.setProfileSecret(cur.id, v.secret === NONE ? null : v.secret);
 				return cur;

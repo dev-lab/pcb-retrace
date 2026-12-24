@@ -515,6 +515,9 @@
 			const key = V ? await V.getSecretFor('aiProfile', profile.id, 'api-key') : null;
 			const prox = V ? await V.getSecretFor('aiProfile', profile.id, 'proxy-auth') : null;
 			if (!key && provider.keyRequired) throw new AIError('auth', `No API key is set for profile "${profile.name}"`);
+			const url = profile.baseUrl || provider.defaultBaseUrl;
+			if ((key && !V.fits(key, 'ai', url)) || (prox && prox.host && prox.host !== V.hostOf(url)))
+				throw new AIError('auth', 'The stored credential belongs to another server or purpose. Check it in Security & Credentials.');
 			const inner = k => prox ? V.withSecret(prox.id, px => fn(k, px)) : fn(k, null);
 			return await (key ? V.withSecret(key.id, inner) : inner(null));
 		} catch (e) {

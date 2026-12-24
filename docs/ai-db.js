@@ -189,7 +189,7 @@
 		try {
 			if (input.secretId) await window.Vault.setRef(input.secretId, { consumerType: CONSUMER, consumerId: rec.id, role: 'api-key' });
 			else if (input.apiKey) await window.Vault.putSecret({ vaultId: input.vaultId, label: input.secretLabel || `${rec.name} key`,
-				kind: 'api-key', value: input.apiKey, ref: { consumerType: CONSUMER, consumerId: rec.id, role: 'api-key' } });
+				kind: 'api-key', value: input.apiKey, usage: 'ai', host: rec.baseUrl || provider.defaultBaseUrl, ref: { consumerType: CONSUMER, consumerId: rec.id, role: 'api-key' } });
 		} catch (e) { // compensate: no half-created profiles (e.g. user cancelled the unlock prompt)
 			await run('aiProfiles', 'readwrite', tx => tx.objectStore('aiProfiles').delete(rec.id));
 			await window.Vault.removeRefsFor(CONSUMER, rec.id).catch(() => {});

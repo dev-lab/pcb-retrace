@@ -58,26 +58,26 @@ class PcbDatabase {
 
 	// Core CRUD
 	async getDevices() { return this._tx('devices', 'readonly', s => s.getAll()); }
-	async addDevice(d) { return this._tx('devices', 'readwrite', s => s.put(d)); }
+	async addDevice(d) { return this._tx('devices', 'readwrite', s => s.put(PcbDbCore.stamp(d))); }
 	async getProjectsByDevice(devId) { return this._ix('boards', 'deviceId', devId); }
 	async getProject(id) { return this._tx('boards', 'readonly', s => s.get(id)); }
-	async addProject(p) { return this._tx('boards', 'readwrite', s => s.put(p)); }
+	async addProject(p) { return this._tx('boards', 'readwrite', s => s.put(PcbDbCore.stamp(p))); }
 	async deleteProject(id) { const cs = await this.getComponents(id); const is = await this.getImages(id); const tx = this.db.transaction(['boards', 'components', 'images'], 'readwrite'); cs.forEach(c => tx.objectStore('components').delete(c.id)); is.forEach(i => tx.objectStore('images').delete(i.id)); tx.objectStore('boards').delete(id); return new Promise(r => tx.oncomplete = r); }
 	async getComponents(pid) { return this._ix('components', 'boardId', pid); }
-	async addComponent(c) { return this._tx('components', 'readwrite', s => s.put(c)); }
+	async addComponent(c) { return this._tx('components', 'readwrite', s => s.put(PcbDbCore.stamp(c))); }
 	async deleteComponent(id) { return this._tx('components', 'readwrite', s => s.delete(id)); }
 	async clearComponents(pid) { const cs = await this.getComponents(pid); const tx = this.db.transaction('components', 'readwrite'); cs.forEach(c => tx.objectStore('components').delete(c.id)); return new Promise(r => tx.oncomplete = r); }
 	async clearProjectData(pid) { const cs = await this.getComponents(pid); const is = await this.getImages(pid); const tx = this.db.transaction(['components', 'images'], 'readwrite'); cs.forEach(c => tx.objectStore('components').delete(c.id)); is.forEach(i => tx.objectStore('images').delete(i.id)); return new Promise(r => tx.oncomplete = r); }
 	async getImages(pid) { return this._ix('images', 'boardId', pid); }
-	async addImage(i) { return this._tx('images', 'readwrite', s => s.put(i)); }
+	async addImage(i) { return this._tx('images', 'readwrite', s => s.put(PcbDbCore.stamp(i))); }
 	async deleteImage(id) { return this._tx('images', 'readwrite', s => s.delete(id)); }
 	async getImage(id) { return this._tx('images', 'readonly', s => s.get(id)); }
 	async getNets() { return this._tx('nets', 'readonly', s => s.getAll()); }
-	async addNet(n) { return this._tx('nets', 'readwrite', s => s.put(n)); }
+	async addNet(n) { return this._tx('nets', 'readwrite', s => s.put(PcbDbCore.stamp(n))); }
 	async deleteNet(id) { return this._tx('nets', 'readwrite', s => s.delete(id)); }
 
 	// POI Extensions
-	async addOverlap(ov) { return this._tx('overlappedImages', 'readwrite', s => s.put(ov)); }
+	async addOverlap(ov) { return this._tx('overlappedImages', 'readwrite', s => s.put(PcbDbCore.stamp(ov))); }
 	async getOverlapsForPair(id1, id2) {
 		const all = await this._tx('overlappedImages', 'readonly', s => s.getAll());
 		return all.find(x => (x.fromImageId === id1 && x.toImageId === id2) || (x.fromImageId === id2 && x.toImageId === id1));
@@ -101,7 +101,7 @@ class PcbDatabase {
 		});
 	}
 	async getSchemas() { return this._tx('schemas', 'readonly', s => s.getAll()).catch(() => []); }
-	async addSchema(s) { return this._tx('schemas', 'readwrite', st => st.put(s)); }
+	async addSchema(s) { return this._tx('schemas', 'readwrite', st => st.put(PcbDbCore.stamp(s))); }
 	async deleteSchema(id) { return this._tx('schemas', 'readwrite', st => st.delete(id)); }
 
 	async getSchemaComponents() { return this._tx('schemaComponents', 'readonly', s => s.getAll()).catch(() => []); }
@@ -316,8 +316,8 @@ async function loadProjectData() {
 		if (window.netManager) window.netManager.render();
 		if (window.inspector) {
 			window.inspector.restoreLayers();
-			window.inspector.activeNet = null;
-			await window.inspector.init();
+			if (!window._syncRefresh) window.inspector.activeNet = null;   // a pull must not drop the net being drawn
+			if (!window._syncRefresh || document.getElementById('view-inspect').classList.contains('active')) await window.inspector.init();
 		}
 		const schemaView = document.getElementById('view-schema');
 		if (schemaView && schemaView.classList.contains('active')) {
@@ -987,7 +987,7 @@ async function processZIP(file) {
 			}
 			const vMsg = manifest.version ? ` (v${manifest.version})` : '';
 			const sMsg = manifest.source  ? `\nSource: ${manifest.source}` : '';
-			if (confirm(`Device "${manifest.device.name}"${vMsg} already exists.${sMsg}\n\nThis will merge/delete boards and overwrite existing components.`))
+			if (confirm(`Device "${manifest.device.name}"${vMsg} already exists.${sMsg}\n\nEvery board in the file REPLACES the local board with the same id (components, images, nets, schematic). Local boards that are not in the file are deleted.`))
 				await restoreDevice(manifest, imageMap);
 			return;
 		}
@@ -999,7 +999,8 @@ async function processZIP(file) {
 			if (!isValidBoardData(data))
 				throw new Error('ZIP contains bom.json, but it is missing required fields (id, meta, components).');
 			if (!currentDeviceId) { alert('Please select or create a Device first.'); return; }
-			if (confirm(`Import Board: "${data.meta.name}" into current Device?`)) {
+			const exists = await db.getProject(data.meta.id);
+			if (confirm(`Import Board: "${data.meta.name}" into current Device?` + (exists ? '\n\nThis board already exists: its content (components, images, nets, schematic) will be REPLACED by the file.' : ''))) {
 				data.meta.deviceId = currentDeviceId;
 				await processImportData(data, imageMap);
 			}
@@ -1020,7 +1021,9 @@ async function processZIP(file) {
 	}
 }
 
-async function restoreDevice(manifest, imageMap) {
+// Imports keep the modification times they carry (a backup must not look like the newest edit to sync).
+async function restoreDevice(manifest, imageMap) { return PcbDbCore.keepMtimes(() => restoreDeviceImpl(manifest, imageMap)); }
+async function restoreDeviceImpl(manifest, imageMap) {
 	assertSafeIds(manifest);
 	assertSafeNames(manifest);
 	const devId = manifest.device.id;
@@ -1055,7 +1058,7 @@ async function restoreDevice(manifest, imageMap) {
 		// Timestamp Logic
 		const incomingTime = boardData.meta.lastModified || 0;
 		const localTime = localBoard ? (localBoard.lastModified || 0) : -1;
-		const isNewer = incomingTime > localTime;
+		const isNewer = true;   // an import restores a snapshot: the file replaces the board, it is never mixed with it
 
 		if (isNewer) {
 			// Update Meta
@@ -1075,7 +1078,7 @@ async function restoreDevice(manifest, imageMap) {
 			const localImages = await db.getImages(boardId);
 			const importImgIds = new Set(boardData.images.map(i => i.id));
 			for (const li of localImages) {
-				if (!importImgIds.has(li.id)) await db.deleteImage(li.id);
+				if (imageMap && !importImgIds.has(li.id)) await db.deleteImage(li.id);
 			}
 
 			// 3. Prune Overlaps
@@ -1089,7 +1092,7 @@ async function restoreDevice(manifest, imageMap) {
 				const tx = db.db.transaction('overlappedImages', 'readwrite');
 				const store = tx.objectStore('overlappedImages');
 				boardOverlapIds.forEach(ovid => {
-					if (!importOvIds.has(ovid)) store.delete(ovid);
+					if (imageMap && !importOvIds.has(ovid)) store.delete(ovid);
 				});
 			}
 
@@ -1105,6 +1108,9 @@ async function restoreDevice(manifest, imageMap) {
 			const allSchemas = await db.getSchemas();
 			const localSchemas = allSchemas.filter(s => s.boardId === boardId);
 			const importSchemaIds = new Set((boardData.schemas || []).map(s => s.id));
+			const keepSc = new Set((boardData.schemaComponents || []).map(c => c.id));
+			const oldSchemaIds = new Set(localSchemas.map(s => s.id));
+			for (const sc of await db.getSchemaComponents()) if (oldSchemaIds.has(sc.schemaId) && !keepSc.has(sc.id)) await db.deleteSchemaComponent(sc.id);
 			for (const ls of localSchemas) {
 				if (!importSchemaIds.has(ls.id)) await db.deleteSchema(ls.id);
 			}
@@ -1199,13 +1205,18 @@ async function restoreDevice(manifest, imageMap) {
 		}
 	}
 
-	// Upsert device-level schemas
+	// Device-level schemas: replaced as well, including layout records that are not in the file
+	if (manifest.deviceSchemas) {
+		const keepS = new Set(manifest.deviceSchemas.map(x => x.id)), keepC = new Set((manifest.deviceSchemaComponents || []).map(c => c.id));
+		const oldS = (await db.getSchemas()).filter(x => x.deviceId === devId && !x.boardId), oldIds = new Set(oldS.map(x => x.id));
+		for (const sc of await db.getSchemaComponents()) if (oldIds.has(sc.schemaId) && !keepC.has(sc.id)) await db.deleteSchemaComponent(sc.id);
+		for (const x of oldS) if (!keepS.has(x.id)) await db.deleteSchema(x.id);
+	}
 	if (manifest.deviceSchemas) {
 		for (const schema of manifest.deviceSchemas) {
 			schema.deviceId = devId;
 			schema.boardId = null;
-			const existing = await db._tx('schemas', 'readonly', s => s.get(schema.id));
-			if (!existing) await db.addSchema(schema);
+			await db.addSchema(schema);
 		}
 	}
 	if (manifest.deviceSchemaComponents) {
@@ -1213,8 +1224,7 @@ async function restoreDevice(manifest, imageMap) {
 			if (sc.componentTypeId && idMap.has(sc.componentTypeId)) {
 				sc.componentTypeId = idMap.get(sc.componentTypeId);
 			}
-			const existing = await db._tx('schemaComponents', 'readonly', s => s.get(sc.id));
-			if (!existing) await db.addSchemaComponent(sc);
+			await db.addSchemaComponent(sc);
 		}
 	}
 
@@ -1224,7 +1234,8 @@ async function restoreDevice(manifest, imageMap) {
 	await loadDeviceBoms();
 }
 
-async function processImportData(data, imageMap) {
+async function processImportData(data, imageMap) { return PcbDbCore.keepMtimes(() => processImportDataImpl(data, imageMap)); }
+async function processImportDataImpl(data, imageMap) {
 	assertSafeIds(data);
 	assertSafeNames(data);
 	const idMap = new Map();
@@ -1236,7 +1247,7 @@ async function processImportData(data, imageMap) {
 
 	const incomingTime = data.meta.lastModified || 0;
 	const localTime = localBoard ? (localBoard.lastModified || 0) : -1;
-	const isNewer = incomingTime > localTime;
+	const isNewer = true;   // an import restores a snapshot: the file replaces the board, it is never mixed with it
 
 	if (isNewer) {
 		// Update Meta
@@ -1256,7 +1267,7 @@ async function processImportData(data, imageMap) {
 		const localImages = await db.getImages(boardId);
 		const importImgIds = new Set((data.images || []).map(i => i.id));
 		for (const li of localImages) {
-			if (!importImgIds.has(li.id)) await db.deleteImage(li.id);
+			if (imageMap && !importImgIds.has(li.id)) await db.deleteImage(li.id);
 		}
 
 		// 3. Overlaps
@@ -1270,7 +1281,7 @@ async function processImportData(data, imageMap) {
 			const tx = db.db.transaction('overlappedImages', 'readwrite');
 			const store = tx.objectStore('overlappedImages');
 			boardOverlapIds.forEach(ovid => {
-				if (!importOvIds.has(ovid)) store.delete(ovid);
+				if (imageMap && !importOvIds.has(ovid)) store.delete(ovid);
 			});
 		}
 
@@ -1287,6 +1298,9 @@ async function processImportData(data, imageMap) {
 		const localSchemas = allSchemas.filter(s => s.boardId === boardId);
 		const safeSchemas = data.schemas || new Array();
 		const importSchemaIds = new Set(safeSchemas.map(s => s.id));
+			const keepSc = new Set((data.schemaComponents || []).map(c => c.id));
+			const oldSchemaIds = new Set(localSchemas.map(s => s.id));
+			for (const sc of await db.getSchemaComponents()) if (oldSchemaIds.has(sc.schemaId) && !keepSc.has(sc.id)) await db.deleteSchemaComponent(sc.id);
 
 		for (const ls of localSchemas) {
 			if (!importSchemaIds.has(ls.id)) await db.deleteSchema(ls.id);

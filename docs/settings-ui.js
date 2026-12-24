@@ -160,6 +160,15 @@
 			};
 			const sync = () => {
 				for (const f of fields) {
+					if (f.optionsFn) {   // select whose choices depend on other fields
+						const i = inputs[f.name], list = f.optionsFn(vals()), sig = JSON.stringify(list);
+						if (sig !== f._sig) {
+							const keep = [i.value, f.value].find(x => list.some(o => o.value === x));
+							f._sig = sig;
+							i.replaceChildren(...list.map(o => h('option', { value: o.value }, o.label)));
+							i.value = keep !== undefined ? keep : list[0].value;
+						}
+					}
 					if (f._row) f._row.style.display = visible(f) ? '' : 'none';
 					if (f.hintFn && f._hint) f._hint.textContent = f.hintFn(vals()) || '';
 				}

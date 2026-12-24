@@ -276,7 +276,7 @@ export class SchemaDatabase {
 
 	saveSchema(schema) {
 		schema.lastModified = NOW();
-		return this._tx('schemas', 'readwrite', s => s.put(schema));
+		return this._tx('schemas', 'readwrite', s => s.put(PcbDbCore.stamp(schema)));
 	}
 
 	// ── SchemaComponents ──────────────────────────────────────────
@@ -286,7 +286,7 @@ export class SchemaDatabase {
 	}
 
 	saveSchemaComponent(sc) {
-		return this._tx('schemaComponents', 'readwrite', s => s.put(sc));
+		return this._tx('schemaComponents', 'readwrite', s => s.put(PcbDbCore.stamp(sc)));
 	}
 
 	deleteSchemaComponent(id) {
@@ -317,7 +317,7 @@ export class SchemaDatabase {
 		if (componentTypeId !== undefined) sc.componentTypeId = componentTypeId;
 		if (pinCount !== undefined) sc.pinCount = pinCount;
 		if (overrides !== undefined) sc.overrides = overrides;
-		return this._tx('schemaComponents', 'readwrite', s => s.put(sc));
+		return this._tx('schemaComponents', 'readwrite', s => s.put(PcbDbCore.stamp(sc)));
 	}
 
 	/** Find a schemaComponent record for a specific component within a schema. */
@@ -329,7 +329,7 @@ export class SchemaDatabase {
 	async createMissingComponent(boardId, label, value) {
 		const id = uuid();
 		await this._tx('components', 'readwrite', s => s.put(
-			{ id, boardId, label, value, desc: '' }
+			PcbDbCore.stamp({ id, boardId, label, value, desc: '' })
 		));
 		return id;
 	}

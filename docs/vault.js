@@ -34,6 +34,12 @@
 		constructor(code, msg) { super(msg || code); this.name = 'VaultError'; this.code = code; }
 	}
 
+	// What a credential is for, and (optionally) the only server it may be sent to.
+	const USAGES = { ai: 'AI service', webdav: 'WebDAV / Nextcloud', s3: 'S3 / MinIO', zip: 'ZIP passphrase', other: 'Other' };
+	const usageOf = s => s.usage || (s.kind === 'api-key' || s.kind === 'token' ? 'ai' : s.kind === 'zip-passphrase' ? 'zip' : 'other');
+	const hostOf = u => { try { return u ? new URL(/:\/\//.test(u) ? u : 'https://' + u).host : null; } catch (_) { return null; } };
+	const fits = (s, usage, url) => !!s && usageOf(s) === usage && (!s.host || s.host === hostOf(url));
+
 	const now = () => Date.now();
 	const newId = () => (window.uuid ? window.uuid() : crypto.randomUUID());
 
@@ -182,7 +188,7 @@
 		created: v.created, lastModified: v.lastModified, unlocked: keys.has(v.id) || v.mode === 'device',
 	});
 	const meta = s => s && ({
-		id: s.id, vaultId: s.vaultId, label: s.label, kind: s.kind, username: s.username,
+		id: s.id, vaultId: s.vaultId, label: s.label, kind: s.kind, username: s.username, usage: usageOf(s), host: s.host || null,
 		keyVersion: s.keyVersion, created: s.created, lastModified: s.lastModified, lastUsed: s.lastUsed,
 	});
 
@@ -285,7 +291,7 @@
 
 	// ── Secrets ────────────────────────────────────────────────────────
 	// ref (optional): { consumerType, consumerId, role } - replaces any existing ref for that slot.
-	async function putSecret({ id, vaultId, label, kind = 'api-key', username = null, value, ref = null } = {}) {
+	async function putSecret({ id, vaultId, label, kind = 'api-key', username = null, value, ref = null, usage, host } = {}) {
 		if (!value) throw new VaultError('invalid', 'Secret value required');
 		if (!KINDS.includes(kind)) throw new VaultError('invalid', `kind must be one of ${KINDS.join(', ')}`);
 		if (!label) throw new VaultError('invalid', 'Label required');
@@ -299,7 +305,8 @@
 		const sealed = await seal(key, value, aadSecret(vaultId, sid, vault.keyVersion));
 		const t = now();
 		const rec = Object.assign({
-			id: sid, vaultId, label, kind, username, keyVersion: vault.keyVersion,
+			id: sid, vaultId, label, kind, username, usage: usage || (existing && existing.usage) || null,
+			host: host !== undefined ? hostOf(host) : (existing && existing.host) || null, keyVersion: vault.keyVersion,
 			created: existing ? existing.created : t, lastModified: t, lastUsed: existing ? existing.lastUsed : null,
 		}, sealed);
 		await putRec('secrets', rec);
@@ -325,11 +332,14 @@
 	}
 
 	// Rename / change username without touching the encrypted value (no unlock needed).
-	async function updateSecretMeta(id, { label, username } = {}) {
+	async function updateSecretMeta(id, { label, username, usage, host } = {}) {
+		
 		const rec = await getSecretRec(id);
 		if (!rec) throw new VaultError('not_found', 'Secret not found');
 		if (label !== undefined) { if (!label) throw new VaultError('invalid', 'Label required'); rec.label = label; }
 		if (username !== undefined) rec.username = username || null;
+		if (usage !== undefined) rec.usage = usage;
+		if (host !== undefined) rec.host = hostOf(host);
 		rec.lastModified = now();
 		await putRec('secrets', rec);
 		return meta(rec);
@@ -416,6 +426,7 @@
 	// ── Public API ─────────────────────────────────────────────────────
 	let prompterSet = false;
 	const api = {
+		USAGES: Object.freeze(USAGES), usageOf, hostOf, fits,
 		VaultError, KINDS: Object.freeze(KINDS.slice()),
 		createVault, listVaults, getVault, deleteVault, setAutoLock, changePassphrase, changeMode,
 		unlock, lock, lockAll: () => [...keys.keys()].forEach(lock),

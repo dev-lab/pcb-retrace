@@ -71,7 +71,7 @@
 	<p class="lead">A local-first browser tool for reverse engineering, documenting, and inspecting printed circuit boards.</p>
 
 	<div class="tip-box">
-		<strong>Privacy Note:</strong> This application runs 100% in your browser. All images and data are stored in your browser's local database (IndexedDB). No project data (photos, BOM, nets, schematics) is uploaded to any PCB ReTrace server. The pages do load libraries (OpenCV, zip.js, the routing engine) from public CDNs and use Google Analytics for usage statistics. The only way project content can leave your browser is the optional AI feature (section 6): if you set up an AI profile and press Send, the crops you selected go directly from your browser to the provider you chose, and that provider's terms apply. Identification without AI (marking and package databases) sends nothing anywhere.
+		<strong>Privacy Note:</strong> This application runs 100% in your browser. All images and data are stored in your browser's local database (IndexedDB). No project data (photos, BOM, nets, schematics) is uploaded to any PCB ReTrace server. The pages do load libraries (OpenCV, zip.js, the routing engine) from public CDNs and use Google Analytics for usage statistics. Project content can leave your browser in two optional ways only. (1) The AI feature (section 6): if you set up an AI profile and press Send, the crops you selected go directly from your browser to the provider you chose, and that provider's terms apply. Identification without AI (marking and package databases) sends nothing anywhere. (2) Sync (<a href="#sync">chapter 9</a>): if you set up a sync server, your devices are stored, unencrypted, on that server and nowhere else.
 	</div>
 
 	<h2>1. Concept & Hierarchy</h2>
@@ -161,11 +161,12 @@
 		<li><strong>Device Export (ZIP):</strong> Full backup: all boards, images, BOM, nets, stitching and schematic layouts, plus the KiCad symbols those layouts use. You can protect it with a passphrase (AES-256).</li>
 		<li><strong>Board Export (ZIP):</strong> The same for a single board.</li>
 		<li><strong>Encrypted ZIPs:</strong> <code>README.txt</code> stays readable; everything else needs the passphrase. Open them with 7-Zip (Windows), The Unarchiver or Keka (macOS) or p7zip / GNOME Archive Manager (Linux). The built-in macOS Archive Utility and the Linux <code>unzip</code> command cannot open AES-256 ZIPs. PCB ReTrace asks for the passphrase itself when you import such a file.</li>
-		<li><strong>Import:</strong> Use the &#128194; button, drag and drop a ZIP (or an image) onto the window, or use &#127760; to load a ZIP from a URL. If the device or board already exists, a newer copy replaces the local content (items missing from the file are removed), while an older copy only adds what is missing. Imports are also checked: files containing unsafe names (markup characters in references or net names) are rejected.</li>
+		<li><strong>Import:</strong> Use the &#128194; button, drag and drop a ZIP (or an image) onto the window, or use &#127760; to load a ZIP from a URL. If the device or board already exists, the file replaces the local content of the boards it contains (components, images, nets and schematic; anything missing from the file is removed). An import restores a snapshot and is never mixed with what is already there. Imports are also checked: files containing unsafe names (markup characters in references or net names) are rejected.</li>
 		<li><strong>CSV Export:</strong> Standard spreadsheet export of the BOM for ordering.</li>
 		<li><strong>KiCad netlist (.net) and SPICE (.cir):</strong> From the Nets tab: identified components and traced nets, for use in PCB design software or simulators.</li>
 		<li><strong>KiCad schematic (.kicad_sch):</strong> From the Schema tab (see Step 4).</li>
-		<li><strong>Never exported:</strong> API keys and vaults, the AI request log, the marking database and the package catalogue.</li>
+		<li><strong>Never exported:</strong> API keys, sync credentials and vaults, the AI request log, the sync history and conflict log, the marking database and the package catalogue.</li>
+		<li><strong>Sync:</strong> to keep several browsers up to date without exporting files, see <a href="#sync">chapter 9</a>.</li>
 		<li><strong>Storage:</strong> <strong>&#9881; Settings &rarr; Storage</strong> shows (approximately) how much space photos, libraries and databases use, and lets you ask the browser for persistent storage so it does not evict your data when space runs low.</li>
 	</ul>
 
@@ -260,6 +261,47 @@
 	</ul>
 	<h3>Live Demo</h3>
 	<p>See this feature in action at the official <strong><a href="https://dev-lab.github.io/pcb-retrace-examples/" target="_blank">PCB ReTrace Examples Gallery</a></strong>. All projects there are hosted on GitHub Pages and load via Deep Links.</p>
+	<h2 id="sync">9. Sync between browsers</h2>
+	<p>Sync keeps a device up to date in several browsers (computer, phone, a colleague's) through a store <strong>you</strong> provide: Nextcloud / WebDAV, or an S3-compatible store such as MinIO. There is no PCB ReTrace server in between.</p>
+	<div class="warn-box"><strong>Privacy:</strong> the device, photos included, is stored <strong>unencrypted</strong> on that server. Use https and a server you trust. Without a sync server configured nothing is sent anywhere.</div>
+
+	<h3>Setting it up</h3>
+	<ol>
+		<li><strong>Credential.</strong> <em>&#9881; Settings &rarr; Security &amp; Credentials</em> &rarr; add a credential. <em>Used for</em>: WebDAV or S3 / MinIO. <em>Server</em>: the address it may be sent to. User name (S3: the access key) and secret (Nextcloud: an app password; S3: the secret key). A credential is only ever offered to a server of the same type and address, so an AI key can never reach your sync server or the other way round.</li>
+		<li><strong>Server.</strong> <em>Settings &rarr; Sync &rarr; Add server</em>: type, URL (S3: also bucket and region), folder and the credential. Saving tests the connection. For S3 it also checks that the server honours conditional writes (required for safety) and whether the browser can read ETags.</li>
+		<li><strong>Devices.</strong> In the <em>Devices</em> list pick the server for each device. The first sync shows a preview. If the device exists here and on the server with different content, you choose which copy replaces the other: the two are never mixed. Export a ZIP first if unsure.</li>
+		<li>On another browser, add the same server and use <em>Import device&hellip;</em> on its card to bring the device over.</li>
+	</ol>
+
+	<h3>Automatic or on request</h3>
+	<ul>
+		<li>Each device has an <strong>Auto</strong> checkbox (on by default). With Auto the open device syncs when you open it, when you return to the tab or window, 4 seconds after your last edit (at once when you leave), and the server is checked every 30 seconds. For 90 seconds after you return, it is checked every 2 seconds, so work you just did in another browser arrives quickly.</li>
+		<li>With Auto off, nothing is sent or fetched until you press the <strong>&#9729; Sync</strong> button. That suits devices others can read, if you do not want work in progress published.</li>
+		<li>The &#9729; button sits in the device toolbar (in the &#8942; menu on phones) and appears only for devices that sync. Green: in sync. Blue (spinning): syncing. Amber: changes not sent yet. Grey: offline or Auto off. Red: needs you, for example the vault is locked (background syncs never ask for a passphrase: press the button), the password was rejected, or the first sync of a newly assigned device is still to be done. Hover for the details.</li>
+	</ul>
+
+	<h3>What happens when two browsers edit at once</h3>
+	<ul>
+		<li>Changes are merged against the state at the last sync, field by field: BOM rows and layout positions field by field, net nodes one by one. Different components, nets or nodes edited in two browsers all survive, even when you work on the same net or schematic at the same time. A node deleted in one browser stays deleted; an edit beats a delete.</li>
+		<li>Only when both browsers change the <em>same field</em> differently does the newer change win. The event is listed in <em>Settings &rarr; Sync &rarr; Conflicts</em>, with the value that lost.</li>
+		<li>A pull refreshes only what changed. A net you are drawing in Inspect and a BOM form you are editing are kept. If the schematic tab is open and the current board changed, it reloads; your selection and view are kept, but a drag in progress can be interrupted.</li>
+		<li>Importing a ZIP counts as a local change and is synced like any other.</li>
+	</ul>
+
+	<h3>Server requirements</h3>
+	<ul>
+		<li><strong>Nextcloud:</strong> use an app password and allow this page's origin (for example <code>https://pcb.etaras.com</code>) in the <em>WebAppPassword</em> app. Request headers: <code>Authorization, Depth, Content-Type, If-Match, If-None-Match, Destination, OC-Total-Length, Overwrite</code>; methods <code>PROPFIND, MKCOL, PUT, DELETE, MOVE</code>. No proxy settings need to change: large photos are uploaded in 512 KB chunks.</li>
+		<li><strong>S3 / MinIO:</strong> CORS must allow this origin, the methods <code>GET, PUT, HEAD, DELETE</code> and the headers <code>Authorization, Content-Type, If-Match, If-None-Match, x-amz-content-sha256, x-amz-date</code>, and must <strong>expose <code>ETag</code></strong>. The server must support conditional writes. Each object goes up in one request, so a reverse proxy in front must accept photo-sized bodies (nginx: <code>client_max_body_size</code>). If the ETag cannot be exposed, sync still works in a slower compatibility mode, marked on the server card. Use https, and keep the device clock within about 15 minutes of the server's.</li>
+		<li>Plain <code>http://</code> servers are refused, except on <code>localhost</code>. A self-signed certificate must be trusted by the browser first.</li>
+	</ul>
+
+	<h3>Housekeeping and limits</h3>
+	<ul>
+		<li>Old versions of board data and replaced or deleted photos stay on the server until you press <strong>Clean up server</strong> next to the device. It removes what nothing refers to and is older than 24 hours. It also runs by itself every 25th revision.</li>
+		<li>Changing a device's server, or a server's address, bucket or folder, makes the next sync a first sync again. Removing a server deletes nothing on the server or here.</li>
+		<li>Only the device you have open syncs in the background. Browsers pause timers in hidden tabs: such a tab catches up as soon as you return to it.</li>
+	</ul>
+
 	<footer>
 		Copyright &copy; 2025—2026 Taras Greben.
 	</footer>
