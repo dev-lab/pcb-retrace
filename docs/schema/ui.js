@@ -123,9 +123,10 @@ export function showProperties(comp) {
 			${comp.pins.map((p, i) => {
 				let mappingUi = '';
 				if (isKicad) {
-					const options = kPins.map(kp =>
-						`<option value="${kp.num}" ${kp.num === p.name ? 'selected' : ''}>${kp.num}</option>`
-					).join('');
+					const options = kPins.map(kp => {
+						const num = escHtml(kp.num);
+						return `<option value="${num}" ${kp.num === p.name ? 'selected' : ''}>${num}</option>`
+					}).join('');
 					mappingUi = `<div style="display:flex;align-items:center;gap:6px">
 						<span style="color:var(--text2);width:16px">${escHtml(p.originalName || p.name)}</span>
 						<span style="color:var(--border)">→</span>
@@ -783,7 +784,7 @@ export async function showReplaceSymbolModal(comp) {
 				<div style="text-align:right; font-size:10px; color:var(--text2); line-height:1.4;">
 					<span style="color:var(--accent)">Ref: ${escHtml(s.reference || '?')}</span><br>
 					${s.fp_filters ? `FP: ${escHtml(s.fp_filters.substring(0, 15))}...<br>` : ''}
-					${s.parsed.pins.length} pins
+					${Number(s.parsed.pins.length)} pins
 				</div>
 			`;
 			item.onclick = async () => {

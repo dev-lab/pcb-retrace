@@ -142,7 +142,7 @@
 		if (!sym) {
 			const dep = deps && deps[key];
 			if (!dep) { ctx.ctMemo.set(key, null); return null; }
-			sym = { id: uuid(), ...dep };
+			sym = { ...dep, id: uuid(), library: lib, symbol: name };
 			st(ctx, 'kicadSymbols').put(sym);
 			syms.push(sym);
 		}

@@ -28,8 +28,12 @@ window.assertSafeIds = function assertSafeIds(o) {
 	if (Array.isArray(o)) { o.forEach(assertSafeIds); return; }
 	if (!o || typeof o !== 'object') return;
 	for (const [k, v] of Object.entries(o)) {
-		if ((k === 'id' || /Id$/.test(k)) && v !== null && v !== undefined && typeof v !== 'object' && !window.safeId(v))
-			throw new Error(`Unsafe identifier in the imported data (field "${k}")`);
+		const isId = k === 'id' || /Id$/.test(k);
+		if (isId && v !== null && v !== undefined) {
+			const scalar = typeof v === 'string' || typeof v === 'number';
+			if (!scalar || !window.safeId(v))
+				throw new Error(`Unsafe identifier in the imported data (field "${k}")`);
+		}
 		if (v && typeof v === 'object') assertSafeIds(v);
 	}
 };

@@ -62,19 +62,67 @@ class PcbDatabase {
 	async getProjectsByDevice(devId) { return this._ix('boards', 'deviceId', devId); }
 	async getProject(id) { return this._tx('boards', 'readonly', s => s.get(id)); }
 	async addProject(p) { return this._tx('boards', 'readwrite', s => s.put(PcbDbCore.stamp(p))); }
-	async deleteProject(id) { const cs = await this.getComponents(id); const is = await this.getImages(id); const tx = this.db.transaction(['boards', 'components', 'images'], 'readwrite'); cs.forEach(c => tx.objectStore('components').delete(c.id)); is.forEach(i => tx.objectStore('images').delete(i.id)); tx.objectStore('boards').delete(id); return new Promise(r => tx.oncomplete = r); }
+	// A board and everything that belongs to it, in one transaction.
+	async deleteProject(id) {
+		await this._cascade(async (st, req) => {
+			const keys = (s, i, v) => req(st(s).index(i).getAllKeys(v));
+			const images = new Set(await keys('images', 'boardId', id));
+			for (const k of await keys('components', 'boardId', id)) st('components').delete(k);
+			for (const k of await keys('nets', 'projectId', id)) st('nets').delete(k);
+			for (const s of await keys('schemas', 'boardId', id)) {
+				for (const k of await keys('schemaComponents', 'schemaId', s)) st('schemaComponents').delete(k);
+				st('schemas').delete(s);
+			}
+			for (const o of await req(st('overlappedImages').getAll()))
+				if (images.has(o.fromImageId) || images.has(o.toImageId)) st('overlappedImages').delete(o.id);
+			images.forEach(k => st('images').delete(k));
+			st('boards').delete(id);
+		});
+	}
+	async deleteDeviceSchemas(deviceId) {
+		await this._cascade(async (st, req) => {
+			for (const s of await req(st('schemas').index('deviceId').getAll(deviceId))) {
+				if (s.boardId) continue;
+				for (const k of await req(st('schemaComponents').index('schemaId').getAllKeys(s.id))) st('schemaComponents').delete(k);
+				st('schemas').delete(s.id);
+			}
+		});
+	}
+	async _cascade(fn) {
+		const tx = this.db.transaction(['boards', 'components', 'nets', 'images', 'overlappedImages', 'schemas', 'schemaComponents'], 'readwrite');
+		const done = new Promise((r, j) => { tx.oncomplete = r; tx.onabort = () => j(tx.error || new Error('transaction aborted')); });
+		const req = q => new Promise((r, j) => { q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+		try { await fn(n => tx.objectStore(n), req); }
+		catch (e) { try { tx.abort(); } catch (_) {} done.catch(() => {}); throw e; }
+		await done;
+		PcbDbCore._edited();	// deletions must reach auto-sync too
+	}
+	async _deleteComponents(ids) {
+		await this._cascade(async (st, req) => {
+			for (const id of ids) {
+				for (const k of await req(st('schemaComponents').index('componentId').getAllKeys(id))) st('schemaComponents').delete(k);
+				st('components').delete(id);
+			}
+		});
+	}
 	async getComponents(pid) { return this._ix('components', 'boardId', pid); }
 	async addComponent(c) { return this._tx('components', 'readwrite', s => s.put(PcbDbCore.stamp(c))); }
-	async deleteComponent(id) { return this._tx('components', 'readwrite', s => s.delete(id)); }
-	async clearComponents(pid) { const cs = await this.getComponents(pid); const tx = this.db.transaction('components', 'readwrite'); cs.forEach(c => tx.objectStore('components').delete(c.id)); return new Promise(r => tx.oncomplete = r); }
+	async deleteComponent(id) { return this._deleteComponents([id]); }
+	async clearComponents(pid) { return this._deleteComponents((await this.getComponents(pid)).map(c => c.id)); }
 	async clearProjectData(pid) { const cs = await this.getComponents(pid); const is = await this.getImages(pid); const tx = this.db.transaction(['components', 'images'], 'readwrite'); cs.forEach(c => tx.objectStore('components').delete(c.id)); is.forEach(i => tx.objectStore('images').delete(i.id)); return new Promise(r => tx.oncomplete = r); }
 	async getImages(pid) { return this._ix('images', 'boardId', pid); }
 	async addImage(i) { return this._tx('images', 'readwrite', s => s.put(PcbDbCore.stamp(i))); }
-	async deleteImage(id) { return this._tx('images', 'readwrite', s => s.delete(id)); }
+	async deleteImage(id) {
+		await this._cascade(async (st, req) => {
+			for (const o of await req(st('overlappedImages').getAll()))
+				if (o.fromImageId === id || o.toImageId === id) st('overlappedImages').delete(o.id);
+			st('images').delete(id);
+		});
+	}
 	async getImage(id) { return this._tx('images', 'readonly', s => s.get(id)); }
 	async getNets() { return this._tx('nets', 'readonly', s => s.getAll()); }
 	async addNet(n) { return this._tx('nets', 'readwrite', s => s.put(PcbDbCore.stamp(n))); }
-	async deleteNet(id) { return this._tx('nets', 'readwrite', s => s.delete(id)); }
+	async deleteNet(id) { await this._tx('nets', 'readwrite', s => s.delete(id)); PcbDbCore._edited(); }
 
 	// POI Extensions
 	async addOverlap(ov) { return this._tx('overlappedImages', 'readwrite', s => s.put(PcbDbCore.stamp(ov))); }
@@ -483,19 +531,12 @@ async function deleteCurrentDevice() {
 	}
 
 	try {
-		const boards = await db.getProjectsByDevice(currentDeviceId);
-		for (const board of boards) {
-			const images = await db.getImages(board.id);
-			for (const img of images) {
-				const overlaps = await db.getOverlapsForImage(img.id);
-				const tx = db.db.transaction('overlappedImages', 'readwrite');
-				const store = tx.objectStore('overlappedImages');
-				overlaps.forEach(ov => store.delete(ov.id));
-				await new Promise(r => tx.oncomplete = r);
-			}
-			ViewState.remove(board.id)
+		await forgetDeviceSync(currentDeviceId);	// first: auto-sync must not see a half-deleted device
+		for (const board of await db.getProjectsByDevice(currentDeviceId)) {
+			ViewState.remove(board.id);
 			await db.deleteProject(board.id);
 		}
+		await db.deleteDeviceSchemas(currentDeviceId);
 
 		ViewState.removeDevice(currentDeviceId);
 		await db._tx('devices', 'readwrite', s => s.delete(currentDeviceId));
@@ -520,6 +561,46 @@ async function deleteCurrentDevice() {
 		console.error("Delete failed:", e);
 		alert("Error deleting device: " + e.message);
 	}
+}
+
+// Removes this browser's sync settings and history of a device (nothing on the server).
+async function forgetDeviceSync(devId) {
+	for (const key of ['sync.devices', 'sync.auto']) {
+		const m = await AppSettings.get(key, {});
+		delete m[devId];
+		await AppSettings.set(key, m, 'sync');
+	}
+	await AppSettings.remove('sync.base.' + devId);
+	window.dispatchEvent(new Event('pcb-sync-config'));
+}
+
+// One-time repair of leftovers from earlier deletions. Console: await purgeOrphans()  then  await purgeOrphans(false)
+async function purgeOrphans(dryRun = true) {
+	const found = {};
+	const tx = db.db.transaction(['devices', 'boards', 'components', 'nets', 'images', 'overlappedImages', 'schemas', 'schemaComponents'], dryRun ? 'readonly' : 'readwrite');
+	const done = new Promise((r, j) => { tx.oncomplete = r; tx.onabort = () => j(tx.error); });
+	const all = s => new Promise((r, j) => { const q = tx.objectStore(s).getAll(); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+	const sweep = async (name, keep) => {
+		const kept = new Set();
+		for (const x of await all(name)) {
+			if (keep(x)) { kept.add(x.id); continue; }
+			found[name] = (found[name] || 0) + 1;
+			if (!dryRun) tx.objectStore(name).delete(x.id);
+		}
+		return kept;
+	};
+	// parents first: whatever is removed here makes its children orphans in the same run
+	const devices = new Set((await all('devices')).map(d => d.id));
+	const boards = await sweep('boards', b => devices.has(b.deviceId));
+	const comps = await sweep('components', c => boards.has(c.boardId));
+	const images = await sweep('images', i => boards.has(i.boardId));
+	await sweep('nets', n => boards.has(n.projectId));
+	await sweep('overlappedImages', o => images.has(o.fromImageId) && images.has(o.toImageId));
+	const schemas = await sweep('schemas', s => (s.boardId ? boards.has(s.boardId) : devices.has(s.deviceId)));
+	await sweep('schemaComponents', c => schemas.has(c.schemaId) && comps.has(c.componentId));
+	await done;
+	console.log(dryRun ? 'Would delete:' : 'Deleted:', found);
+	return found;
 }
 
 // --- COMPONENTS ---
@@ -1029,6 +1110,7 @@ async function restoreDeviceImpl(manifest, imageMap) {
 	const devId = manifest.device.id;
 	const existingDev = deviceList.find(d => d.id === devId);
 	if (!existingDev) {
+		await forgetDeviceSync(devId);
 		await db.addDevice(manifest.device);
 	}
 	const idMap = new Map();

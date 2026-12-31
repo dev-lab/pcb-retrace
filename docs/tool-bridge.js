@@ -117,8 +117,9 @@ class ToolBridge {
 				ctx.drawImage(v.bitmap, sx, sy, sSize, sSize, 0, 0, 100, 100);
 			} catch(e) {}
 
-			thumb.innerHTML = `<span>${v.name}</span>`;
-			thumb.appendChild(cvs);
+			const label = document.createElement('span');
+			label.textContent = v.name;
+			thumb.append(label, cvs);
 
 			if (!v.isMain) {
 				const btn = document.createElement('button');
